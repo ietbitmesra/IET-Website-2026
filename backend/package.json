@@ -10,7 +10,8 @@
     "test": "vitest run",
     "db:check": "node scripts/check-db.js",
     "db:migrate": "node scripts/migrate.js",
-    "seed:admin": "node scripts/seed-admin.js"
+    "seed:admin": "node scripts/seed-admin.js",
+    "seed:dummy": "node scripts/seed-dummy-admin.js"
   },
   "keywords": [],
   "author": "",

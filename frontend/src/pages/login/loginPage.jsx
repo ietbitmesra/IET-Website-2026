@@ -68,7 +68,11 @@ export default function LoginPage() {
             return;
         }
 
-        const isAllowedBatch = trimmedEmail.endsWith('.24@bitmesra.ac.in') || trimmedEmail.endsWith('.25@bitmesra.ac.in');
+        const isAllowedBatch =
+            trimmedEmail.endsWith('.24@bitmesra.ac.in') ||
+            trimmedEmail.endsWith('.25@bitmesra.ac.in') ||
+            trimmedEmail === 'dummy@bitmesra.ac.in' ||
+            trimmedEmail === 'admin@bitmesra.ac.in';
         if (!isAllowedBatch) {
             setError('Invalid Email or Password');
             return;
