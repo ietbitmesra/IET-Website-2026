@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import EventModal from './components/EventModal';
+import LiveEvents from './components/LiveEvents';
 import Footer from '../../components/Footer';
 import Navbar from '../../components/Navbar';
 import PastEvents from '../../components/PastEvents';
@@ -42,6 +43,7 @@ function EventsPage() {
       </section>
       <TechLinesHud />
       <main className="events-page container">
+        <LiveEvents />
         <PastEvents splitWorkshops onLearnMore={setSelectedEvent} />
       </main>
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
