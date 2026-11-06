@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import EventModal from './components/EventModal';
 import LiveEvents from './components/LiveEvents';
+import AdminEventModal from '../login/components/AdminEventModal';
 import Footer from '../../components/Footer';
 import Navbar from '../../components/Navbar';
 import PastEvents from '../../components/PastEvents';
@@ -11,6 +12,8 @@ const eventsHeroArt = '/assets/events/events-hero-art.png';
 function EventsPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const handleSpotlight = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -43,10 +46,15 @@ function EventsPage() {
       </section>
       <TechLinesHud />
       <main className="events-page container">
-        <LiveEvents />
+        <LiveEvents key={refreshKey} onOpenCreateModal={() => setCreateModalOpen(true)} />
         <PastEvents splitWorkshops onLearnMore={setSelectedEvent} />
       </main>
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
+      <AdminEventModal
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        onEventCreated={() => setRefreshKey((k) => k + 1)}
+      />
       <Footer />
     </>
   );
