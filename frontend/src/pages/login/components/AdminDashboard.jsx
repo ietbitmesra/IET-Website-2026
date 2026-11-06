@@ -27,7 +27,23 @@ export default function AdminDashboard({ admin }) {
     };
 
     useEffect(() => {
-        fetchAdminEvents();
+        let isMounted = true;
+        async function loadInitial() {
+            try {
+                const data = await apiRequest('/api/events/admin/all');
+                if (isMounted && data.success) {
+                    setEvents(data.events || []);
+                }
+            } catch (err) {
+                if (isMounted) setError(err.message || 'Failed to load events.');
+            } finally {
+                if (isMounted) setLoading(false);
+            }
+        }
+        loadInitial();
+        return () => {
+            isMounted = false;
+        };
     }, []);
 
     const handleDeleteEvent = async (e, eventId, eventTitle) => {

@@ -128,7 +128,7 @@ export default function LiveEvents({ onOpenCreateModal }) {
                 </div>
             ) : (
                 <div className="live-events-grid">
-                    {events.map((event, idx) => (
+                    {events.map((event) => (
                         <article
                             key={event.id}
                             className="live-event-card interactive-card"
