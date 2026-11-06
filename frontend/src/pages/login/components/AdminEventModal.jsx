@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { apiRequest } from '../../../lib/api';
 
 const DEFAULT_FIELDS = [
@@ -26,6 +26,32 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
     const [copySuccess, setCopySuccess] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
+
+    useEffect(() => {
+        if (!isOpen) return undefined;
+
+        const previousOverflow = document.body.style.overflow;
+        const previousPaddingRight = document.body.style.paddingRight;
+        const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+        if (scrollbarWidth > 0) {
+            document.body.style.paddingRight = `${scrollbarWidth}px`;
+        }
+        document.body.style.overflow = 'hidden';
+
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                onClose();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            document.body.style.paddingRight = previousPaddingRight;
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen, onClose]);
 
     if (!isOpen) return null;
 
@@ -138,8 +164,22 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
     };
 
     return (
-        <div className="admin-modal-overlay" role="dialog" aria-modal="true">
-            <div className="admin-modal-card">
+        <div
+            className="admin-modal-overlay"
+            role="dialog"
+            aria-modal="true"
+            data-lenis-prevent="true"
+            onWheel={(e) => e.stopPropagation()}
+            onMouseDown={(e) => {
+                if (e.target === e.currentTarget) onClose();
+            }}
+        >
+            <div
+                className="admin-modal-card"
+                data-lenis-prevent="true"
+                onWheel={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+            >
                 <div className="admin-modal-header">
                     <div>
                         <span className="kicker">ADMIN CONTROLS / EVENT CREATOR</span>
@@ -150,7 +190,12 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
                     </button>
                 </div>
 
-                <form className="admin-modal-form" onSubmit={handleSubmit}>
+                <form
+                    className="admin-modal-form"
+                    onSubmit={handleSubmit}
+                    data-lenis-prevent="true"
+                    onWheel={(e) => e.stopPropagation()}
+                >
                     {error && (
                         <div className="admin-form-alert error" role="alert">
                             <span>⚠ {error}</span>

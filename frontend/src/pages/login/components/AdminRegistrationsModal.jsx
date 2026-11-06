@@ -31,6 +31,32 @@ export default function AdminRegistrationsModal({ event, isOpen, onClose }) {
         };
     }, [isOpen, event]);
 
+    useEffect(() => {
+        if (!isOpen) return undefined;
+
+        const previousOverflow = document.body.style.overflow;
+        const previousPaddingRight = document.body.style.paddingRight;
+        const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+        if (scrollbarWidth > 0) {
+            document.body.style.paddingRight = `${scrollbarWidth}px`;
+        }
+        document.body.style.overflow = 'hidden';
+
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                onClose();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            document.body.style.paddingRight = previousPaddingRight;
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen, onClose]);
+
     if (!isOpen || !event) return null;
 
     const fields = Array.isArray(event.custom_fields) ? event.custom_fields : [];
@@ -63,8 +89,22 @@ export default function AdminRegistrationsModal({ event, isOpen, onClose }) {
     };
 
     return (
-        <div className="admin-modal-overlay" role="dialog" aria-modal="true">
-            <div className="admin-modal-card wide">
+        <div
+            className="admin-modal-overlay"
+            role="dialog"
+            aria-modal="true"
+            data-lenis-prevent="true"
+            onWheel={(e) => e.stopPropagation()}
+            onMouseDown={(e) => {
+                if (e.target === e.currentTarget) onClose();
+            }}
+        >
+            <div
+                className="admin-modal-card wide"
+                data-lenis-prevent="true"
+                onWheel={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+            >
                 <div className="admin-modal-header">
                     <div>
                         <span className="kicker">EVENT ATTENDEES / {event.event_type}</span>
@@ -111,7 +151,11 @@ export default function AdminRegistrationsModal({ event, isOpen, onClose }) {
                     </div>
                 </div>
 
-                <div className="admin-reg-content">
+                <div
+                    className="admin-reg-content"
+                    data-lenis-prevent="true"
+                    onWheel={(e) => e.stopPropagation()}
+                >
                     {loading ? (
                         <div className="admin-reg-loading">
                             <div className="btn-spinner" style={{ width: 32, height: 32, borderColor: '#a78bfa', borderTopColor: 'transparent' }} />

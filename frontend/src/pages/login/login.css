@@ -1073,12 +1073,14 @@
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
+  overscroll-behavior: contain;
 }
 
 .admin-modal-card {
   width: 100%;
   max-width: 780px;
-  max-height: 90vh;
+  max-height: 88vh;
+  height: 88vh;
   background: #0f0f17;
   border: 1px solid rgba(167, 139, 250, 0.3);
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7), 0 0 40px rgba(147, 51, 234, 0.15);
@@ -1086,6 +1088,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: contain;
   animation: modal-pop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1105,10 +1108,11 @@
 }
 
 .admin-modal-header {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.75rem 2rem;
+  padding: 1.5rem 2rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.02);
 }
@@ -1150,11 +1154,37 @@
 }
 
 .admin-modal-form {
-  padding: 2rem;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 2rem;
   display: flex;
   flex-direction: column;
   gap: 2rem;
+}
+
+.admin-modal-form::-webkit-scrollbar,
+.admin-reg-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.admin-modal-form::-webkit-scrollbar-track,
+.admin-reg-content::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.admin-modal-form::-webkit-scrollbar-thumb,
+.admin-reg-content::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.3);
+  border-radius: 9999px;
+}
+
+.admin-modal-form::-webkit-scrollbar-thumb:hover,
+.admin-reg-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.6);
 }
 
 .admin-form-section {
@@ -1403,12 +1433,18 @@
 
 /* Modal Footer */
 .admin-modal-footer {
+  flex-shrink: 0;
+  position: sticky;
+  bottom: -2rem;
+  margin: 0 -2rem -2rem;
   display: flex;
   justify-content: flex-end;
   gap: 12px;
   padding: 1.25rem 2rem;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.02);
+  background: #0f0f17;
+  box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.6);
+  z-index: 10;
 }
 
 .btn-cancel {
@@ -1524,8 +1560,12 @@
 }
 
 .admin-reg-content {
-  max-height: 55vh;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: 1.5rem 2rem;
 }
 
