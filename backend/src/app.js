@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import pool from './config/db.js';
 import authRoutes from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import eventRoutes from './routes/event.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -88,6 +89,7 @@ app.use(session({
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/events', eventRoutes);
 
 app.use((req, res) => {
     res.status(404).json({
