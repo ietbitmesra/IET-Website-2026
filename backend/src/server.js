@@ -3,7 +3,11 @@ import app from './app.js';
 import pool from './config/db.js';
 
 const PORT = process.env.PORT || 4000;
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, (err) => {
+    if (err) {
+        console.error(`Failed to start server on port ${PORT}:`, err.message);
+        process.exit(1);
+    }
     console.log(`IET Coding Club API running on port ${PORT}`);
 });
 

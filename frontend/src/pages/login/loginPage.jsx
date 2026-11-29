@@ -254,11 +254,11 @@ export default function LoginPage() {
                                         type="button"
                                         className="demo-autofill-btn"
                                         onClick={() => {
-                                            setEmail('dummy.25@bitmesra.ac.in');
-                                            setPassword('DummyPassword123!');
+                                            setEmail('test.24@bitmesra.ac.in');
+                                            setPassword('1234567891011');
                                         }}
                                     >
-                                        ⚡ Fill Demo Admin (dummy.25@bitmesra.ac.in)
+                                        ⚡ Fill Demo Admin (test.24@bitmesra.ac.in)
                                     </button>
                                 </div>
                             </form>
