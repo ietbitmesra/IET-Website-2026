@@ -30,14 +30,6 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
     useEffect(() => {
         if (!isOpen) return undefined;
 
-        const previousOverflow = document.body.style.overflow;
-        const previousPaddingRight = document.body.style.paddingRight;
-        const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-        if (scrollbarWidth > 0) {
-            document.body.style.paddingRight = `${scrollbarWidth}px`;
-        }
-        document.body.style.overflow = 'hidden';
-
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') {
                 e.preventDefault();
@@ -47,8 +39,6 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
         window.addEventListener('keydown', handleKeyDown);
 
         return () => {
-            document.body.style.overflow = previousOverflow;
-            document.body.style.paddingRight = previousPaddingRight;
             window.removeEventListener('keydown', handleKeyDown);
         };
     }, [isOpen, onClose]);
@@ -168,8 +158,6 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
             className="admin-modal-overlay"
             role="dialog"
             aria-modal="true"
-            data-lenis-prevent="true"
-            onWheel={(e) => e.stopPropagation()}
             onMouseDown={(e) => {
                 if (e.target === e.currentTarget) onClose();
             }}
@@ -347,7 +335,7 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
                                         <strong>1.</strong> Open your Google Sheet → Click <code>Extensions → Apps Script</code>.<br />
                                         <strong>2.</strong> Paste the snippet below and click Save.<br />
                                         <strong>3.</strong> Click <code>Deploy → New deployment → Web app</code>.<br />
-                                        <strong>4.</strong> Set <em>&quot;Execute as: Me&quot;</em> and <em>&quot;Who has access: Anyone&quot;</em>.<br />
+                                        <strong>4.</strong> Set <em>"Execute as: Me"</em> and <em>"Who has access: Anyone"</em>.<br />
                                         <strong>5.</strong> Paste the generated Web App URL into the field above!
                                     </p>
                                     <div className="code-copy-row">
