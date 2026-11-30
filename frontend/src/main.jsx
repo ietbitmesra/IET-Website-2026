@@ -14,6 +14,8 @@ import StandalonePage from './pages/standalone/StandalonePage';
 import TeamPage from './pages/team/TeamPage';
 import JoinIetPage from './pages/join/JoinIetPage';
 import LoginPage from './pages/login/loginPage';
+import AccountPage from './pages/account/AccountPage';
+import ProfilePage from './pages/account/ProfilePage';
 
 const replacedPagePaths = new Set(['/resources', '/projects', '/community']);
 
@@ -212,6 +214,8 @@ function App() {
   if (path === '/gallery') return <GalleryPage />;
   if (path === '/join') return <JoinIetPage />;
   if (path === '/login') return <LoginPage />;
+  if (path === '/account') return <AccountPage />;
+  if (path === '/profile') return <ProfilePage />;
   if (path !== '/') return <StandalonePage path={path} />;
   return <HomePage />;
 }

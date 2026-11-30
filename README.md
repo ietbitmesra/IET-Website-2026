@@ -12,7 +12,7 @@ IET-Website-2026/
 │   ├── index.html     # HTML entry point
 │   ├── package.json   # Frontend dependencies and scripts
 │   └── ...
-├── backend/           # Future backend services
+├── backend/           # Express API, authentication, and PostgreSQL migrations
 │   └── src/
 └── README.md
 ```
@@ -36,4 +36,20 @@ cd frontend
 npm run lint
 npm run lint:css
 npm run build
+```
+
+### Recruitment Registration
+
+The recruitment registration page is available at `/account`; candidates register or sign in with Google or GitHub. A HackerRank ID is required to register. Candidate profiles at `/profile` store HackerRank, LeetCode, Codeforces, GitHub, and domain interests.
+The existing `/login` route remains the separate administrator portal.
+
+To run the API locally, create `backend/.env` from `backend/.env.example`, then set
+the database connection and a strong session secret. Google and GitHub sign-in are enabled after adding their client credentials and registering callbacks at `/api/member/auth/oauth/google/callback` and
+`/api/member/auth/oauth/github/callback` on the API host.
+
+```bash
+cd backend
+npm install
+npm run db:migrate
+npm run dev
 ```
