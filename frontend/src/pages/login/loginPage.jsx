@@ -3,6 +3,7 @@ import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import Arrow from '../../components/Arrow';
 import { apiRequest } from '../../lib/api';
+import AdminDashboard from './components/AdminDashboard';
 import './login.css';
 
 export default function LoginPage() {
@@ -68,7 +69,11 @@ export default function LoginPage() {
             return;
         }
 
-        const isAllowedBatch = trimmedEmail.endsWith('.24@bitmesra.ac.in') || trimmedEmail.endsWith('.25@bitmesra.ac.in');
+        const isAllowedBatch =
+            trimmedEmail.endsWith('.24@bitmesra.ac.in') ||
+            trimmedEmail.endsWith('.25@bitmesra.ac.in') ||
+            trimmedEmail === 'dummy@bitmesra.ac.in' ||
+            trimmedEmail === 'admin@bitmesra.ac.in';
         if (!isAllowedBatch) {
             setError('Invalid Email or Password');
             return;
@@ -126,11 +131,7 @@ export default function LoginPage() {
                         </p>
                     </div>
                 ) : admin ? (
-                    <div className="admin-welcome-hero">
-                        <h1 className="admin-welcome-heading">
-                            Welcome <em>{admin.name || 'Admin'}</em> to the IET Portal
-                        </h1>
-                    </div>
+                    <AdminDashboard admin={admin} />
                 ) : (
                     <div className="login-container">
                         <div className="login-header">
@@ -247,6 +248,19 @@ export default function LoginPage() {
                                         </>
                                     )}
                                 </button>
+
+                                <div className="demo-credentials-prompt">
+                                    <button
+                                        type="button"
+                                        className="demo-autofill-btn"
+                                        onClick={() => {
+                                            setEmail('test.24@bitmesra.ac.in');
+                                            setPassword('1234567891011');
+                                        }}
+                                    >
+                                        ⚡ Fill Demo Admin (test.24@bitmesra.ac.in)
+                                    </button>
+                                </div>
                             </form>
                         </div>
                     </div>

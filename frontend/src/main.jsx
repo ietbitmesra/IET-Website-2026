@@ -8,6 +8,7 @@ import './styles.css';
 gsap.registerPlugin(ScrollTrigger);
 
 import EventsPage from './pages/events/EventsPage';
+import EventDetailPage from './pages/events/EventDetailPage';
 import GalleryPage from './pages/gallery/GalleryPage';
 import HomePage from './pages/home/HomePage';
 import StandalonePage from './pages/standalone/StandalonePage';
@@ -210,6 +211,10 @@ function App() {
     };
   }, [path]);
   if (path === '/events') return <EventsPage />;
+  if (path.startsWith('/events/')) {
+    const slug = path.replace(/^\/events\//, '');
+    return <EventDetailPage slug={slug} />;
+  }
   if (path === '/team') return <TeamPage />;
   if (path === '/gallery') return <GalleryPage />;
   if (path === '/join') return <JoinIetPage />;

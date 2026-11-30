@@ -1721,3 +1721,303 @@
     display: none !important;
   }
 }
+
+/* ========================================================
+   LIVE / CURRENT EVENTS SECTION & CARDS
+   ======================================================== */
+
+.live-events-section {
+  margin-top: 2rem;
+  margin-bottom: 5rem;
+  position: relative;
+}
+
+.live-events-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 2.5rem;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.live-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 0.5rem;
+}
+
+.live-indicator-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 12px #10b981, 0 0 4px #10b981;
+  display: inline-block;
+  animation: livePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.15);
+  }
+}
+
+.live-events-title-wrap h2 {
+  font-size: clamp(34px, 4vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: #fff;
+  margin: 0;
+}
+
+.live-events-title-wrap h2 em {
+  font-style: normal;
+  color: #a78bfa;
+}
+
+.live-admin-create-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: rgba(167, 139, 250, 0.12);
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  color: #c4b5fd;
+  border-radius: 9999px;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  backdrop-filter: blur(8px);
+}
+
+.live-admin-create-btn:hover {
+  background: rgba(167, 139, 250, 0.22);
+  border-color: #a78bfa;
+  color: #fff;
+  box-shadow: 0 0 20px rgba(167, 139, 250, 0.25);
+  transform: translateY(-2px);
+}
+
+.live-events-loading,
+.live-events-empty {
+  text-align: center;
+  padding: 4rem 2rem;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  backdrop-filter: blur(10px);
+}
+
+.live-events-empty .empty-radar-icon {
+  margin-bottom: 1.25rem;
+  color: #a78bfa;
+  display: inline-flex;
+  padding: 14px;
+  background: rgba(167, 139, 250, 0.08);
+  border-radius: 50%;
+  border: 1px solid rgba(167, 139, 250, 0.2);
+}
+
+.live-events-empty h3 {
+  font-size: 1.35rem;
+  color: #f1f5f9;
+  margin-bottom: 0.5rem;
+}
+
+.live-events-empty .empty-sub {
+  color: var(--muted, #94a3b8);
+  font-size: 0.95rem;
+  max-width: 520px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+.live-events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 1.75rem;
+}
+
+.live-event-card {
+  position: relative;
+  background: linear-gradient(135deg, rgba(22, 22, 32, 0.85) 0%, rgba(14, 14, 22, 0.95) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 20px;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.live-card-glow {
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle at 50% 0%, rgba(147, 51, 234, 0.12) 0%, transparent 60%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.live-event-card:hover .live-card-glow {
+  opacity: 1;
+}
+
+.live-event-card:hover {
+  transform: translateY(-6px);
+  border-color: rgba(167, 139, 250, 0.45);
+  box-shadow: 0 16px 40px rgba(147, 51, 234, 0.15), 0 0 0 1px rgba(167, 139, 250, 0.25);
+}
+
+.live-card-meta-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.25rem;
+}
+
+.live-type-pill {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.live-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.72rem;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-weight: 500;
+}
+
+.live-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 6px #34d399;
+}
+
+.live-card-title {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.35rem;
+  line-height: 1.25;
+  transition: color 0.2s ease;
+}
+
+.live-event-card:hover .live-card-title {
+  color: #e9d5ff;
+}
+
+.live-card-tagline {
+  font-size: 0.9rem;
+  color: #a78bfa;
+  font-family: 'DM Mono', monospace;
+  margin-bottom: 0.85rem;
+}
+
+.live-card-desc {
+  color: var(--muted, #94a3b8);
+  font-size: 0.925rem;
+  line-height: 1.65;
+  margin-bottom: 1.5rem;
+  flex-grow: 1;
+}
+
+.live-card-details {
+  display: flex;
+  gap: 1.75rem;
+  padding: 1rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  margin-bottom: 1.25rem;
+}
+
+.live-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.live-detail-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.live-detail-val {
+  font-size: 0.85rem;
+  color: #f1f5f9;
+  font-weight: 500;
+}
+
+.live-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.live-attendee-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+.live-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #c084fc;
+  transition: all 0.2s ease;
+}
+
+.live-event-card:hover .live-action-link {
+  color: #fff;
+  transform: translateX(4px);
+}
+
+.live-action-link .arrow-icon {
+  transition: transform 0.2s ease;
+}
+
+.live-event-card:hover .arrow-icon {
+  transform: translate(2px, -2px);
+}

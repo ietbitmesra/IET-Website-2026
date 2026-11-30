@@ -1,4 +1,4 @@
-const COLLEGE_EMAIL_REGEX = /^[^\s@]+\.(24|25)@bitmesra\.ac\.in$/i;
+const COLLEGE_EMAIL_REGEX = /^([^\s@]+\.(24|25)@bitmesra\.ac\.in|(admin|dummy)@bitmesra\.ac\.in)$/i;
 export function validateLoginInput(body) {
     const errors = [];
 

@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import pool from './config/db.js';
 import authRoutes from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import eventRoutes from './routes/event.routes.js';
 import memberRoutes from './routes/member.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -114,6 +115,7 @@ app.use('/api/member', session({
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/events', eventRoutes);
 app.use('/api/member', memberRoutes);
 
 app.use((req, res) => {
