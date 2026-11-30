@@ -9,6 +9,7 @@ import pool from './config/db.js';
 import authRoutes from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import eventRoutes from './routes/event.routes.js';
+import memberRoutes from './routes/member.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -66,8 +67,18 @@ const sessionStore = new PgSession({
     createTableIfMissing: false,
 });
 
+const memberSessionStore = new PgSession({
+    pool,
+    tableName: 'member_sessions',
+    schemaName: 'public',
+    createTableIfMissing: false,
+});
+
 sessionStore.on('error', (err) => {
     console.error('Session store error:', err.message);
+});
+memberSessionStore.on('error', (err) => {
+    console.error('Member session store error:', err.message);
 });
 
 const cookieSameSite = process.env.COOKIE_SAME_SITE || 'lax';
@@ -87,9 +98,25 @@ app.use(session({
     },
 }));
 
+app.use('/api/member', session({
+    name: 'iet.member.sid',
+    store: memberSessionStore,
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: cookieSameSite,
+        maxAge: 30 * 24 * 60 * 60 * 1000,
+        path: '/api/member',
+    },
+}));
+
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/events', eventRoutes);
+app.use('/api/member', memberRoutes);
 
 app.use((req, res) => {
     res.status(404).json({

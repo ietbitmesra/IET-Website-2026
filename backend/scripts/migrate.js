@@ -49,7 +49,7 @@ async function runMigrations() {
         const migrationFiles = allFiles
             .filter((file) => /^\d+.*\.sql$/.test(file))
             .sort((a, b) =>
-                a.localeCompare(undefined, { numeric: true, sensitivity: 'base' })
+                a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
             );
 
         if (migrationFiles.length === 0) {

@@ -1,0 +1,355 @@
+.member-auth-page {
+    min-height: calc(100vh - 180px);
+    padding: clamp(95px, 12vw, 140px) 1.25rem clamp(60px, 8vw, 100px);
+    display: flex;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+}
+
+.member-auth-container,
+.member-profile-container {
+    position: relative;
+    z-index: 2;
+    width: min(100%, 560px);
+    margin: 0 auto;
+}
+
+.member-auth-container .login-header {
+    margin-bottom: 1.75rem;
+}
+
+.member-auth-container .kicker,
+.member-profile-heading .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    padding: 0.3rem 0.85rem;
+    border: 1px solid rgba(139, 92, 246, 0.22);
+    border-radius: 999px;
+    background: rgba(139, 92, 246, 0.08);
+    color: #c4b5fd;
+    font: 0.72rem 'DM Mono', monospace;
+    letter-spacing: 0.13em;
+}
+
+.member-auth-container .kicker-dot,
+.member-profile-heading .kicker-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #a78bfa;
+    box-shadow: 0 0 8px #a78bfa;
+}
+
+.member-auth-card,
+.member-profile-card {
+    padding: clamp(1.35rem, 5vw, 2.25rem);
+    border: 1px solid rgba(167, 139, 250, 0.25);
+    border-radius: 22px;
+    background: rgba(14, 16, 23, 0.9);
+    box-shadow: 0 28px 60px -15px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(24px);
+}
+
+.member-auth-status {
+    display: grid;
+    gap: 1.25rem;
+    color: var(--text, #f3f4f1);
+}
+
+.member-auth-status p {
+    margin: 0;
+}
+
+.member-auth-card > .form-group {
+    margin-bottom: 1.1rem;
+}
+
+.member-auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-bottom: 1.35rem;
+    padding: 0.3rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.035);
+}
+
+.member-auth-tabs button,
+.member-oauth-button,
+.member-secondary-button,
+.member-text-button {
+    font: inherit;
+    cursor: pointer;
+}
+
+.member-auth-tabs button {
+    padding: 0.7rem 0.5rem;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted, #a4a9ae);
+}
+
+.member-auth-tabs button.active {
+    background: rgba(139, 92, 246, 0.2);
+    color: #e9ddff;
+}
+
+.member-oauth-actions {
+    display: grid;
+    gap: 0.7rem;
+}
+
+.member-oauth-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    min-height: 46px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--text, #f3f4f1);
+    transition: background 160ms ease, border-color 160ms ease;
+}
+
+.member-oauth-button:hover {
+    border-color: rgba(196, 181, 253, 0.6);
+    background: rgba(139, 92, 246, 0.12);
+}
+
+.oauth-provider-mark {
+    font: 700 1rem Arial, sans-serif;
+}
+
+.google-mark {
+    color: #4285f4;
+}
+
+.member-auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin: 1.25rem 0;
+    color: var(--muted, #a4a9ae);
+    font-size: 0.78rem;
+}
+
+.member-auth-divider::before,
+.member-auth-divider::after {
+    height: 1px;
+    flex: 1;
+    background: rgba(255, 255, 255, 0.1);
+    content: '';
+}
+
+.member-input {
+    padding-left: 0.9rem;
+}
+
+.member-auth-card .form-hint,
+.member-profile-form small,
+.member-avatar-section small {
+    display: block;
+    margin-top: 0.5rem;
+    color: var(--muted, #a4a9ae);
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+
+.member-auth-card .login-submit-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    width: 100%;
+}
+
+.member-admin-note {
+    margin: 1.25rem 0 0;
+    color: var(--muted, #a4a9ae);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.member-admin-note a {
+    color: #c4b5fd;
+}
+
+.member-profile-container {
+    width: min(100%, 760px);
+}
+
+.member-profile-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.member-profile-heading h1 {
+    margin: 0;
+    color: var(--text, #f3f4f1);
+    font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.member-profile-heading h1 em {
+    color: #a78bfa;
+    font-style: normal;
+}
+
+.member-profile-card {
+    display: grid;
+    gap: 1.8rem;
+}
+
+.member-avatar-section {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.member-avatar {
+    width: 88px;
+    height: 88px;
+    flex: 0 0 88px;
+    border: 1px solid rgba(196, 181, 253, 0.35);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    object-fit: cover;
+}
+
+.member-avatar-section h2,
+.member-profile-form h2 {
+    margin: 0 0 0.4rem;
+    color: var(--text, #f3f4f1);
+    font-size: 1rem;
+}
+
+.member-avatar-section p,
+.member-form-description {
+    margin: 0 0 0.7rem;
+    color: var(--muted, #a4a9ae);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
+
+.member-avatar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.member-secondary-button {
+    width: fit-content;
+    padding: 0.65rem 0.95rem;
+    border: 1px solid rgba(167, 139, 250, 0.42);
+    border-radius: 9px;
+    background: rgba(139, 92, 246, 0.12);
+    color: #e9ddff;
+}
+
+.member-secondary-button:hover:not(:disabled) {
+    background: rgba(139, 92, 246, 0.22);
+}
+
+.member-secondary-button:disabled,
+.member-text-button:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
+.member-text-button {
+    padding: 0.5rem 0.2rem;
+    border: 0;
+    background: none;
+    color: #c4b5fd;
+}
+
+.member-file-input {
+    display: none;
+}
+
+.member-profile-form {
+    display: grid;
+    justify-items: start;
+    gap: 0.7rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.member-profile-form:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.member-profile-form .form-label {
+    margin: 0;
+}
+
+.member-domain-fieldset {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.member-domain-fieldset legend {
+    margin-bottom: 0.65rem;
+    padding: 0;
+}
+
+.member-domain-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.member-domain-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid rgba(167, 139, 250, 0.28);
+    border-radius: 9px;
+    background: rgba(139, 92, 246, 0.08);
+    color: var(--text, #f3f4f1);
+    font-size: 0.85rem;
+}
+
+.member-domain-option input {
+    accent-color: #a78bfa;
+}
+
+.member-profile-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9px;
+    outline: none;
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--text, #f3f4f1);
+}
+
+.member-profile-input:focus {
+    border-color: #a78bfa;
+}
+
+@media (max-width: 520px) {
+    .member-profile-heading {
+        align-items: start;
+    }
+
+    .member-avatar-section {
+        align-items: start;
+        flex-direction: column;
+    }
+}
