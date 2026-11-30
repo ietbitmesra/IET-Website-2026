@@ -2,14 +2,12 @@ import { useState, useEffect } from 'react';
 import { apiRequest } from '../../../lib/api';
 import { navigateTo } from '../../../lib/navigation';
 import AdminEventModal from './AdminEventModal';
-import AdminRegistrationsModal from './AdminRegistrationsModal';
 
 export default function AdminDashboard({ admin }) {
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [isCreateOpen, setIsCreateOpen] = useState(false);
-    const [selectedEventForRegs, setSelectedEventForRegs] = useState(null);
     const [deletingId, setDeletingId] = useState(null);
 
     const fetchAdminEvents = async () => {
@@ -65,8 +63,6 @@ export default function AdminDashboard({ admin }) {
         }
     };
 
-    const totalRegistrations = events.reduce((sum, e) => sum + (parseInt(e.registration_count, 10) || 0), 0);
-
     return (
         <div className="admin-portal-dashboard">
             {/* Header section */}
@@ -77,7 +73,7 @@ export default function AdminDashboard({ admin }) {
                         Welcome, <em>{admin?.name?.split(' ')[0] || 'Admin'}</em>
                     </h1>
                     <p className="admin-subtext">
-                        Logged in as <code>{admin?.email}</code>. Manage live events, registration schemas, and linked Google Spreadsheets.
+                        Logged in as <code>{admin?.email}</code>. Manage live events.
                     </p>
                 </div>
 
@@ -105,14 +101,7 @@ export default function AdminDashboard({ admin }) {
                     <span className="metric-label">ACTIVE / POSTED EVENTS</span>
                     <strong className="metric-val">{events.length}</strong>
                 </div>
-                <div className="metric-card">
-                    <span className="metric-label">TOTAL PARTICIPANT REGISTRATIONS</span>
-                    <strong className="metric-val highlight">{totalRegistrations}</strong>
-                </div>
-                <div className="metric-card">
-                    <span className="metric-label">SPREADSHEET INTEGRATION</span>
-                    <span className="metric-val status-active">● Active & Ready</span>
-                </div>
+
             </div>
 
             {/* Event Management Table / Grid */}
@@ -143,8 +132,7 @@ export default function AdminDashboard({ admin }) {
                     <div className="admin-events-empty-state">
                         <h4>No Events Created Yet</h4>
                         <p>
-                            Get started by creating your first event. You can configure custom registration fields,
-                            link your Google Sheet, and the event will instantly appear on the <code>/events</code> page!
+                            Create your first event to make it available on the <code>/events</code> page.
                         </p>
                         <button
                             type="button"
@@ -172,26 +160,9 @@ export default function AdminDashboard({ admin }) {
                                         <span>📍 {ev.venue || 'BIT Mesra'}</span>
                                         <span>🔗 /events/{ev.slug}</span>
                                     </div>
-                                    {ev.google_sheet_url && (
-                                        <div className="event-sheet-link-preview">
-                                            <span>📊 Linked Sheet:</span>
-                                            <a href={ev.google_sheet_url} target="_blank" rel="noopener noreferrer">
-                                                {ev.google_sheet_url.length > 50 ? `${ev.google_sheet_url.slice(0, 50)}...` : ev.google_sheet_url}
-                                            </a>
-                                        </div>
-                                    )}
                                 </div>
 
                                 <div className="event-stats-actions-col">
-                                    <button
-                                        type="button"
-                                        className="attendees-badge-btn"
-                                        onClick={() => setSelectedEventForRegs(ev)}
-                                        title="View attendees and export CSV"
-                                    >
-                                        <span className="count">{ev.registration_count || 0}</span>
-                                        <span className="label">Registered Attendees ↗</span>
-                                    </button>
 
                                     <div className="event-actions-group">
                                         <button
@@ -224,12 +195,6 @@ export default function AdminDashboard({ admin }) {
                 onEventCreated={() => {
                     fetchAdminEvents();
                 }}
-            />
-
-            <AdminRegistrationsModal
-                event={selectedEventForRegs}
-                isOpen={Boolean(selectedEventForRegs)}
-                onClose={() => setSelectedEventForRegs(null)}
             />
         </div>
     );

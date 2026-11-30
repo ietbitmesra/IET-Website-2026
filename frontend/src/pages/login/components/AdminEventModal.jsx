@@ -1,14 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiRequest } from '../../../lib/api';
 
-const DEFAULT_FIELDS = [
-    { id: 'name', label: 'Full Name', type: 'text', required: true, placeholder: 'e.g. Rahul Verma' },
-    { id: 'email', label: 'College Email', type: 'email', required: true, placeholder: 'btechxxxxxx.2x@bitmesra.ac.in' },
-    { id: 'roll_no', label: 'Roll Number', type: 'text', required: true, placeholder: 'BTECH/10xxx/24' },
-    { id: 'phone', label: 'Phone Number', type: 'tel', required: true, placeholder: '+91 9876543210' },
-    { id: 'branch', label: 'Branch / Batch', type: 'text', required: false, placeholder: 'CSE 2028' },
-];
-
 export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
     const [title, setTitle] = useState('');
     const [slug, setSlug] = useState('');
@@ -18,12 +10,6 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
     const [venue, setVenue] = useState('R&D Building Room 214');
     const [bannerUrl, setBannerUrl] = useState('');
     const [description, setDescription] = useState('');
-    const [googleSheetUrl, setGoogleSheetUrl] = useState('');
-    const [customFields, setCustomFields] = useState(DEFAULT_FIELDS);
-
-    // Helpers
-    const [showAppsScriptHelp, setShowAppsScriptHelp] = useState(false);
-    const [copySuccess, setCopySuccess] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
 
@@ -51,53 +37,6 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
         if (!slug || slug === title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')) {
             setSlug(val.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''));
         }
-    };
-
-    const handleAddField = () => {
-        const id = `field_${Date.now()}`;
-        setCustomFields([
-            ...customFields,
-            { id, label: 'Custom Question', type: 'text', required: false, placeholder: 'Enter answer' },
-        ]);
-    };
-
-    const handleRemoveField = (idx) => {
-        setCustomFields(customFields.filter((_, i) => i !== idx));
-    };
-
-    const handleFieldChange = (idx, key, val) => {
-        const updated = [...customFields];
-        updated[idx][key] = val;
-        if (key === 'label' && (!updated[idx].id || updated[idx].id.startsWith('field_'))) {
-            updated[idx].id = val.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/(^_|_$)/g, '') || updated[idx].id;
-        }
-        setCustomFields(updated);
-    };
-
-    const handleCopyScript = () => {
-        const scriptCode = `function doPost(e) {
-  try {
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-    var data = JSON.parse(e.postData.contents);
-    if (sheet.getLastRow() === 0) {
-      var headers = Object.keys(data);
-      sheet.appendRow(headers);
-      sheet.getRange(1, 1, 1, headers.length).setFontWeight("bold");
-    }
-    var row = [];
-    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-    for (var i = 0; i < headers.length; i++) {
-      row.push(data[headers[i]] !== undefined ? data[headers[i]] : "");
-    }
-    sheet.appendRow(row);
-    return ContentService.createTextOutput(JSON.stringify({ status: "success" })).setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.message })).setMimeType(ContentService.MimeType.JSON);
-  }
-}`;
-        navigator.clipboard.writeText(scriptCode);
-        setCopySuccess(true);
-        setTimeout(() => setCopySuccess(false), 2500);
     };
 
     const handleSubmit = async (e) => {
@@ -130,8 +69,6 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
                 venue: venue.trim(),
                 banner_url: bannerUrl.trim() || null,
                 description: description.trim(),
-                google_sheet_url: googleSheetUrl.trim() || null,
-                custom_fields: customFields,
                 status: 'live',
             };
 
@@ -192,7 +129,7 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
 
                     {/* Basic Info */}
                     <div className="admin-form-section">
-                        <h4 className="section-subtitle">1. Basic Information</h4>
+                        <h4 className="section-subtitle">Event Information</h4>
 
                         <div className="form-grid-2">
                             <div className="form-field">
@@ -298,124 +235,6 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
                         </div>
                     </div>
 
-                    {/* Google Spreadsheet Integration */}
-                    <div className="admin-form-section">
-                        <div className="section-title-with-badge">
-                            <h4 className="section-subtitle">2. Google Spreadsheet Link</h4>
-                            <span className="badge-tag">AUTO-SYNC & EXPORT</span>
-                        </div>
-                        <p className="section-desc">
-                            Link your Google Sheet to receive live event registrations. You can provide your Google Sheet URL
-                            or a deployed Google Apps Script Web App URL for real-time automatic row appending.
-                        </p>
-
-                        <div className="form-field">
-                            <label>Google Sheet URL / Apps Script Web App</label>
-                            <input
-                                type="text"
-                                className="admin-input"
-                                placeholder="https://docs.google.com/spreadsheets/d/... or Apps Script URL"
-                                value={googleSheetUrl}
-                                onChange={(e) => setGoogleSheetUrl(e.target.value)}
-                            />
-                        </div>
-
-                        <div className="sheet-help-toggle">
-                            <button
-                                type="button"
-                                className="sheet-help-btn"
-                                onClick={() => setShowAppsScriptHelp(!showAppsScriptHelp)}
-                            >
-                                {showAppsScriptHelp ? '▼ Hide Apps Script Quick Setup' : '▶ How to enable real-time Google Sheet sync in 30 seconds?'}
-                            </button>
-
-                            {showAppsScriptHelp && (
-                                <div className="sheet-help-box">
-                                    <p>
-                                        <strong>1.</strong> Open your Google Sheet → Click <code>Extensions → Apps Script</code>.<br />
-                                        <strong>2.</strong> Paste the snippet below and click Save.<br />
-                                        <strong>3.</strong> Click <code>Deploy → New deployment → Web app</code>.<br />
-                                        <strong>4.</strong> Set <em>"Execute as: Me"</em> and <em>"Who has access: Anyone"</em>.<br />
-                                        <strong>5.</strong> Paste the generated Web App URL into the field above!
-                                    </p>
-                                    <div className="code-copy-row">
-                                        <button
-                                            type="button"
-                                            className="copy-code-btn"
-                                            onClick={handleCopyScript}
-                                        >
-                                            {copySuccess ? '✓ Copied to Clipboard!' : '📋 Copy Apps Script Code'}
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Dynamic Registration Fields */}
-                    <div className="admin-form-section">
-                        <div className="section-title-with-badge">
-                            <h4 className="section-subtitle">3. Registration Form Fields</h4>
-                            <span className="badge-tag">{customFields.length} FIELDS</span>
-                        </div>
-                        <p className="section-desc">
-                            Customize exactly what data you want to collect from participants during registration.
-                        </p>
-
-                        <div className="custom-fields-list">
-                            {customFields.map((field, idx) => (
-                                <div className="custom-field-row" key={field.id || idx}>
-                                    <div className="field-drag-num">0{idx + 1}</div>
-                                    <div className="field-inputs-row">
-                                        <input
-                                            type="text"
-                                            className="admin-input field-label-input"
-                                            placeholder="Field Label (e.g. Codeforces Handle)"
-                                            value={field.label}
-                                            onChange={(e) => handleFieldChange(idx, 'label', e.target.value)}
-                                            required
-                                        />
-                                        <select
-                                            className="admin-input field-type-select"
-                                            value={field.type}
-                                            onChange={(e) => handleFieldChange(idx, 'type', e.target.value)}
-                                        >
-                                            <option value="text">Text</option>
-                                            <option value="email">Email</option>
-                                            <option value="tel">Phone / WhatsApp</option>
-                                            <option value="number">Number</option>
-                                            <option value="textarea">Long Answer</option>
-                                        </select>
-                                        <label className="field-required-checkbox">
-                                            <input
-                                                type="checkbox"
-                                                checked={field.required}
-                                                onChange={(e) => handleFieldChange(idx, 'required', e.target.checked)}
-                                            />
-                                            <span>Required</span>
-                                        </label>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        className="field-remove-btn"
-                                        onClick={() => handleRemoveField(idx)}
-                                        title="Remove field"
-                                    >
-                                        ✕
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-
-                        <button
-                            type="button"
-                            className="add-custom-field-btn"
-                            onClick={handleAddField}
-                        >
-                            + Add Registration Question / Field
-                        </button>
-                    </div>
-
                     {/* Footer Actions */}
                     <div className="admin-modal-footer">
                         <button type="button" className="btn-cancel" onClick={onClose} disabled={submitting}>
@@ -428,7 +247,7 @@ export default function AdminEventModal({ isOpen, onClose, onEventCreated }) {
                                     <span>Publishing Event...</span>
                                 </>
                             ) : (
-                                <span>🚀 Publish Event & Open Registrations</span>
+                                <span>🚀 Publish Event</span>
                             )}
                         </button>
                     </div>

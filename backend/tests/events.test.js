@@ -3,7 +3,7 @@ import request from 'supertest';
 import app from '../src/app.js';
 import pool from '../src/config/db.js';
 
-describe('Event Management and Registration APIs', () => {
+describe('Event Management APIs', () => {
     let dummyEventId = null;
     const testSlug = `test-hackathon-${Date.now()}`;
     const agent = request.agent(app);
@@ -54,12 +54,6 @@ describe('Event Management and Registration APIs', () => {
             event_date: '30 NOV 2026',
             venue: 'R&D Building Room 214',
             status: 'live',
-            google_sheet_url: 'https://docs.google.com/spreadsheets/d/test1234/edit',
-            custom_fields: [
-                { id: 'name', label: 'Full Name', type: 'text', required: true },
-                { id: 'email', label: 'College Email', type: 'email', required: true },
-                { id: 'team_name', label: 'Team Name', type: 'text', required: false },
-            ],
         });
 
         expect(res.status).toBe(201);
@@ -68,42 +62,4 @@ describe('Event Management and Registration APIs', () => {
         dummyEventId = res.body.event.id;
     });
 
-    it('POST /api/events/register/:slugOrId validates required fields', async () => {
-        const res = await request(app)
-            .post(`/api/events/register/${testSlug}`)
-            .send({
-                data: {
-                    team_name: 'Solo Coders',
-                    // name and email missing
-                },
-            });
-
-        expect(res.status).toBe(400);
-        expect(res.body.success).toBe(false);
-        expect(res.body.message).toContain('required field');
-    });
-
-    it('POST /api/events/register/:slugOrId registers candidate when fields are valid', async () => {
-        const res = await request(app)
-            .post(`/api/events/register/${testSlug}`)
-            .send({
-                data: {
-                    name: 'Karan Singh',
-                    email: 'btech10111.24@bitmesra.ac.in',
-                    team_name: 'Binary Beasts',
-                },
-            });
-
-        expect(res.status).toBe(201);
-        expect(res.body.success).toBe(true);
-        expect(res.body.registrationId).toBeDefined();
-    });
-
-    it('GET /api/events/admin/:id/registrations allows admin to view registrations', async () => {
-        const res = await agent.get(`/api/events/admin/${dummyEventId}/registrations`);
-        expect(res.status).toBe(200);
-        expect(res.body.success).toBe(true);
-        expect(res.body.count).toBe(1);
-        expect(res.body.registrations[0].data.name).toBe('Karan Singh');
-    });
 });

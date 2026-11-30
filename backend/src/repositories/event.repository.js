@@ -10,14 +10,12 @@ export async function createEventRecord({
     event_date,
     venue = 'IET / BIT Mesra',
     status = 'live',
-    google_sheet_url = null,
-    custom_fields = [],
     created_by = null,
 }) {
     const query = `
         INSERT INTO public.events
-        (title, slug, tagline, description, event_type, banner_url, event_date, venue, status, google_sheet_url, custom_fields, created_by)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        (title, slug, tagline, description, event_type, banner_url, event_date, venue, status, created_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING *
     `;
     const values = [
@@ -30,8 +28,6 @@ export async function createEventRecord({
         event_date,
         venue,
         status,
-        google_sheet_url || null,
-        JSON.stringify(custom_fields || []),
         created_by,
     ];
     const { rows } = await pool.query(query, values);
@@ -40,8 +36,7 @@ export async function createEventRecord({
 
 export async function findLiveEvents() {
     const query = `
-        SELECT e.*, 
-               (SELECT COUNT(*)::int FROM public.event_registrations r WHERE r.event_id = e.id) AS registration_count
+        SELECT e.*
         FROM public.events e
         WHERE e.status = 'live'
         ORDER BY e.created_at DESC
@@ -52,8 +47,7 @@ export async function findLiveEvents() {
 
 export async function findAllEvents() {
     const query = `
-        SELECT e.*,
-               (SELECT COUNT(*)::int FROM public.event_registrations r WHERE r.event_id = e.id) AS registration_count
+        SELECT e.*
         FROM public.events e
         ORDER BY e.created_at DESC
     `;
@@ -68,8 +62,7 @@ export async function findEventBySlugOrId(identifier) {
 
     if (isNumericId) {
         query = `
-            SELECT e.*,
-                   (SELECT COUNT(*)::int FROM public.event_registrations r WHERE r.event_id = e.id) AS registration_count
+            SELECT e.*
             FROM public.events e
             WHERE e.id = $1 OR e.slug = $2
             LIMIT 1
@@ -77,8 +70,7 @@ export async function findEventBySlugOrId(identifier) {
         values = [Number(identifier), identifier];
     } else {
         query = `
-            SELECT e.*,
-                   (SELECT COUNT(*)::int FROM public.event_registrations r WHERE r.event_id = e.id) AS registration_count
+            SELECT e.*
             FROM public.events e
             WHERE e.slug = $1
             LIMIT 1
@@ -111,8 +103,6 @@ export async function updateEventRecord(id, fields) {
         'event_date',
         'venue',
         'status',
-        'google_sheet_url',
-        'custom_fields',
     ];
 
     const sets = [];
@@ -122,7 +112,7 @@ export async function updateEventRecord(id, fields) {
     for (const [key, val] of Object.entries(fields)) {
         if (validColumns.includes(key)) {
             sets.push(`${key} = $${idx}`);
-            values.push(key === 'custom_fields' && typeof val !== 'string' ? JSON.stringify(val) : val);
+            values.push(val);
             idx++;
         }
     }
@@ -141,38 +131,4 @@ export async function updateEventRecord(id, fields) {
 
     const { rows } = await pool.query(query, values);
     return rows[0] || null;
-}
-
-export async function createRegistrationRecord({ event_id, data, user_email, synced_to_sheet = false }) {
-    const query = `
-        INSERT INTO public.event_registrations
-        (event_id, data, user_email, synced_to_sheet)
-        VALUES ($1, $2, $3, $4)
-        RETURNING *
-    `;
-    const values = [event_id, JSON.stringify(data), user_email || null, synced_to_sheet];
-    const { rows } = await pool.query(query, values);
-    return rows[0];
-}
-
-export async function markRegistrationSynced(registrationId) {
-    const query = `
-        UPDATE public.event_registrations
-        SET synced_to_sheet = TRUE
-        WHERE id = $1
-        RETURNING id
-    `;
-    const { rows } = await pool.query(query, [registrationId]);
-    return rows[0] || null;
-}
-
-export async function findRegistrationsByEventId(eventId) {
-    const query = `
-        SELECT *
-        FROM public.event_registrations
-        WHERE event_id = $1
-        ORDER BY created_at DESC
-    `;
-    const { rows } = await pool.query(query, [eventId]);
-    return rows;
 }
