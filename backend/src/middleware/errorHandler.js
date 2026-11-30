@@ -17,6 +17,8 @@ export function errorHandler(err, req, res, next) {
         clientMessage = 'Request body is too large.';
     } else if (status === 403 && err.message === 'Not allowed by CORS') {
         clientMessage = 'Not allowed by CORS policy.';
+    } else if (err.expose && err.message) {
+        clientMessage = err.message;
     } else if (status < 500 && err.message) {
         clientMessage = err.message;
     }
