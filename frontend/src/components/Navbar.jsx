@@ -113,7 +113,7 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
             href="/account"
             onClick={() => setMenuOpen(false)}
           >
-            Recruitment registration
+            Register
           </a>
           {admin ? (
             <div className="nav-profile-wrapper" ref={profileRef}>
@@ -216,7 +216,7 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
             </div>
           ) : (
             <a className="nav-cta" href="/login" onClick={() => setMenuOpen(false)}>
-              Admin login
+              Login
               {/* <Arrow /> */}
             </a>
           )}
