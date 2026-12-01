@@ -1755,10 +1755,10 @@
   background: #10b981;
   box-shadow: 0 0 12px #10b981, 0 0 4px #10b981;
   display: inline-block;
-  animation: livePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: live-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-@keyframes livePulse {
+@keyframes live-pulse {
   0%, 100% {
     opacity: 1;
     transform: scale(1);
@@ -1924,6 +1924,30 @@
   border-radius: 50%;
   background: #34d399;
   box-shadow: 0 0 6px #34d399;
+}
+
+.live-status-pill.is-closed,
+.live-status-pill.is-completed {
+  color: #cbd5e1;
+  background: rgb(148 163 184 / 12%);
+  border-color: rgb(148 163 184 / 28%);
+}
+
+.live-status-pill.is-closed .live-pulse-dot,
+.live-status-pill.is-completed .live-pulse-dot {
+  background: #94a3b8;
+  box-shadow: none;
+}
+
+.live-status-pill.is-cancelled {
+  color: #fca5a5;
+  background: rgb(239 68 68 / 12%);
+  border-color: rgb(239 68 68 / 30%);
+}
+
+.live-status-pill.is-cancelled .live-pulse-dot {
+  background: #ef4444;
+  box-shadow: none;
 }
 
 .live-card-title {

@@ -2,6 +2,10 @@ import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import pool from '../src/config/db.js';
 
+if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing to seed dummy admin credentials in NODE_ENV=production.');
+}
+
 async function seedDummyAdmin() {
     const dummyUsers = [
         {

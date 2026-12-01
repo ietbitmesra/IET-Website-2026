@@ -51,6 +51,7 @@ function EventsPage() {
       </main>
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
       <AdminEventModal
+        key={createModalOpen ? 'events-create-open' : 'events-create-closed'}
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
         onEventCreated={() => setRefreshKey((k) => k + 1)}

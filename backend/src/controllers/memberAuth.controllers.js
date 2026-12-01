@@ -8,15 +8,31 @@ import {
     removeMemberAvatar,
 } from '../repositories/member.repository.js';
 import {
+    createMemberRegistrationTransactional,
+    findMemberEventRegistration,
+    findRegistrationsByMember,
+} from '../repositories/event.repository.js';
+import {
+    getMemberCookieOptions,
+    parsePaginationParams,
+    formatPaginationMeta,
+} from '../config/security.js';
+import {
     normalizeMemberEmail,
+    validateMemberEmail,
     validateMemberName,
     validateHackerRankId,
+    normalizeMemberRollNumber,
+    validateMemberRollNumber,
+    normalizeMemberBranch,
+    validateMemberBranch,
+    formatMemberBranchLabel,
     validateOptionalProfileHandle,
     validateMemberDomains,
     normalizeProfileHandle,
 } from '../validators/member.validator.js';
 
-function publicMember(member) {
+export function publicMember(member) {
     const avatarData = member.avatar_data
         ? `data:${member.avatar_mime_type};base64,${member.avatar_data.toString('base64')}`
         : null;
@@ -26,6 +42,9 @@ function publicMember(member) {
         name: member.name,
         email: member.email,
         hackerRankId: member.hacker_rank_id,
+        rollNumber: member.roll_number || null,
+        branch: member.branch || null,
+        branchLabel: member.branch ? formatMemberBranchLabel(member.branch) : null,
         leetcodeId: member.leetcode_id,
         codeforcesId: member.codeforces_id,
         githubProfileId: member.github_profile_id,
@@ -39,7 +58,10 @@ function establishMemberSession(req, memberId) {
         req.session.regenerate((error) => {
             if (error) return reject(error);
             req.session.memberId = memberId;
-            return resolve();
+            req.session.save((saveError) => {
+                if (saveError) return reject(saveError);
+                return resolve();
+            });
         });
     });
 }
@@ -66,15 +88,22 @@ export function getCurrentMember(req, res) {
     return res.json({ success: true, member: publicMember(req.member) });
 }
 
+function saveSession(req) {
+    return new Promise((resolve, reject) => {
+        if (!req.session || typeof req.session.save !== 'function') {
+            return resolve();
+        }
+        req.session.save((error) => {
+            if (error) return reject(error);
+            return resolve();
+        });
+    });
+}
+
 export function logoutMember(req, res, next) {
     req.session.destroy((error) => {
         if (error) return next(error);
-        res.clearCookie('iet.member.sid', {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: process.env.COOKIE_SAME_SITE || 'lax',
-            path: '/api/member',
-        });
+        res.clearCookie('iet.member.sid', getMemberCookieOptions());
         return res.json({ success: true, message: 'Signed out.' });
     });
 }
@@ -84,6 +113,8 @@ export async function updateMemberProfile(req, res, next) {
         const {
             name,
             hackerRankId,
+            rollNumber,
+            branch,
             leetcodeId,
             codeforcesId,
             githubProfileId,
@@ -95,6 +126,38 @@ export async function updateMemberProfile(req, res, next) {
         if (!validateHackerRankId(hackerRankId)) {
             return sendValidationError(res, 'A valid HackerRank ID is required.');
         }
+
+        const hasRollInput = rollNumber !== undefined;
+        const normalizedRoll = hasRollInput
+            ? normalizeMemberRollNumber(rollNumber)
+            : (req.member.roll_number || null);
+        if (hasRollInput && !normalizedRoll && req.member.roll_number) {
+            return sendValidationError(
+                res,
+                'Roll Number cannot be cleared once set. Enter a valid Roll Number in the format BTECH/10XXX/2X.'
+            );
+        }
+        if (!validateMemberRollNumber(normalizedRoll, { required: false })) {
+            return sendValidationError(
+                res,
+                'Enter a valid Roll Number in the format BTECH/10XXX/2X (for example, BTECH/10555/25).'
+            );
+        }
+
+        const hasBranchInput = branch !== undefined;
+        const normalizedBranch = hasBranchInput
+            ? normalizeMemberBranch(branch)
+            : (req.member.branch || null);
+        if (hasBranchInput && !normalizedBranch && req.member.branch) {
+            return sendValidationError(
+                res,
+                'Branch cannot be cleared once set. Please select your branch.'
+            );
+        }
+        if (!validateMemberBranch(normalizedBranch, { required: false })) {
+            return sendValidationError(res, 'Please select a valid branch.');
+        }
+
         if (
             !validateOptionalProfileHandle(leetcodeId) ||
             !validateOptionalProfileHandle(codeforcesId) ||
@@ -109,6 +172,8 @@ export async function updateMemberProfile(req, res, next) {
         const member = await updateMemberCandidateProfile(req.member.id, {
             name: name.trim(),
             hackerRankId: normalizeProfileHandle(hackerRankId),
+            rollNumber: normalizedRoll,
+            branch: normalizedBranch,
             leetcodeId: normalizeProfileHandle(leetcodeId),
             codeforcesId: normalizeProfileHandle(codeforcesId),
             githubProfileId: normalizeProfileHandle(githubProfileId),
@@ -202,35 +267,67 @@ function buildMemberOAuthUrl(provider, config, state) {
     return authorizationUrl.toString();
 }
 
-function setMemberOAuthState(req, provider, flow, hackerRankId = null) {
+export function sanitizeMemberReturnPath(rawNext) {
+    if (typeof rawNext !== 'string') return '/profile';
+    const trimmed = rawNext.trim();
+    if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+        return '/profile';
+    }
+    if (trimmed === '/profile' || trimmed === '/events' || /^\/events\/[a-zA-Z0-9_-]+$/.test(trimmed)) {
+        return trimmed;
+    }
+    return '/profile';
+}
+
+function setMemberOAuthState(req, provider, flow, registrationData = null, returnTo = '/profile') {
     const state = randomBytes(32).toString('hex');
     req.session.memberOAuthState = {
         provider,
         flow,
-        hackerRankId,
+        hackerRankId: registrationData?.hackerRankId || null,
+        rollNumber: registrationData?.rollNumber || null,
+        branch: registrationData?.branch || null,
+        returnTo: sanitizeMemberReturnPath(returnTo),
         state,
         expiresAt: Date.now() + 10 * 60 * 1000,
     };
     return state;
 }
 
-export function startMemberOAuth(req, res) {
+export async function startMemberOAuth(req, res, next) {
     const provider = req.params.provider;
     const config = providerConfig(provider);
+    const returnTo = sanitizeMemberReturnPath(req.query?.next);
+    const nextSuffix = returnTo !== '/profile' ? `&next=${encodeURIComponent(returnTo)}` : '';
+
     if (!config || !config.clientId || !config.clientSecret) {
-        return res.redirect(frontendUrl('/account?error=oauth_unavailable'));
+        return res.redirect(frontendUrl(`/account?error=oauth_unavailable${nextSuffix}`));
     }
 
-    const state = setMemberOAuthState(req, provider, 'login');
-    return res.redirect(buildMemberOAuthUrl(provider, config, state));
+    const state = setMemberOAuthState(req, provider, 'login', null, returnTo);
+    try {
+        await saveSession(req);
+        return res.redirect(buildMemberOAuthUrl(provider, config, state));
+    } catch (error) {
+        return next(error);
+    }
 }
 
-export function startMemberRegistrationOAuth(req, res) {
+export async function startMemberRegistrationOAuth(req, res, next) {
     const provider = req.params.provider;
     const config = providerConfig(provider);
-    const { hackerRankId } = req.body || {};
+    const { hackerRankId, rollNumber, branch, next: nextPath } = req.body || {};
     if (!validateHackerRankId(hackerRankId)) {
         return sendValidationError(res, 'Enter your HackerRank ID before registering.');
+    }
+    if (!validateMemberRollNumber(rollNumber, { required: true })) {
+        return sendValidationError(
+            res,
+            'Enter a valid Roll Number in the format BTECH/10XXX/2X (for example, BTECH/10555/25).'
+        );
+    }
+    if (!validateMemberBranch(branch, { required: true })) {
+        return sendValidationError(res, 'Enter a valid branch before registering.');
     }
     if (!config || !config.clientId || !config.clientSecret) {
         return res.status(503).json({
@@ -239,11 +336,27 @@ export function startMemberRegistrationOAuth(req, res) {
         });
     }
 
-    const state = setMemberOAuthState(req, provider, 'register', hackerRankId.trim());
-    return res.json({
-        success: true,
-        authorizationUrl: buildMemberOAuthUrl(provider, config, state),
-    });
+    const returnTo = sanitizeMemberReturnPath(nextPath || req.query?.next);
+    const state = setMemberOAuthState(
+        req,
+        provider,
+        'register',
+        {
+            hackerRankId: hackerRankId.trim(),
+            rollNumber: normalizeMemberRollNumber(rollNumber),
+            branch: normalizeMemberBranch(branch),
+        },
+        returnTo
+    );
+    try {
+        await saveSession(req);
+        return res.json({
+            success: true,
+            authorizationUrl: buildMemberOAuthUrl(provider, config, state),
+        });
+    } catch (error) {
+        return next(error);
+    }
 }
 
 async function fetchOAuthIdentity(provider, code, config) {
@@ -284,10 +397,14 @@ async function fetchOAuthIdentity(provider, code, config) {
         if (!profile.email_verified || !profile.email) {
             throw new Error('Google did not provide a verified email address.');
         }
+        const normalizedEmail = normalizeMemberEmail(profile.email);
+        if (!validateMemberEmail(normalizedEmail)) {
+            throw new Error('Google provided an invalid email address.');
+        }
         return {
             providerId: profile.sub,
-            email: normalizeMemberEmail(profile.email),
-            name: profile.name || profile.email.split('@')[0],
+            email: normalizedEmail,
+            name: profile.name || normalizedEmail.split('@')[0],
             avatarUrl: profile.picture || null,
         };
     }
@@ -304,9 +421,13 @@ async function fetchOAuthIdentity(provider, code, config) {
     if (!verifiedEmail) {
         throw new Error('GitHub did not provide a verified email address.');
     }
+    const normalizedEmail = normalizeMemberEmail(verifiedEmail.email);
+    if (!validateMemberEmail(normalizedEmail)) {
+        throw new Error('GitHub provided an invalid email address.');
+    }
     return {
         providerId: String(profile.id),
-        email: normalizeMemberEmail(verifiedEmail.email),
+        email: normalizedEmail,
         name: profile.name || profile.login,
         avatarUrl: profile.avatar_url || null,
     };
@@ -325,12 +446,27 @@ async function findOrCreateOAuthMember(provider, identity, pending) {
             [provider, identity.providerId],
         );
         if (linked.rows[0]) {
-            if (pending.flow === 'register' && !linked.rows[0].hacker_rank_id) {
-                await client.query(
-                    `UPDATE public.members SET hacker_rank_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-                    [linked.rows[0].id, pending.hackerRankId],
+            if (
+                pending.flow === 'register' &&
+                (!linked.rows[0].hacker_rank_id || !linked.rows[0].roll_number || !linked.rows[0].branch)
+            ) {
+                const updated = await client.query(
+                    `UPDATE public.members
+                     SET hacker_rank_id = COALESCE(hacker_rank_id, $2),
+                         roll_number = COALESCE(roll_number, $3),
+                         branch = COALESCE(branch, $4),
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = $1
+                     RETURNING *`,
+                    [
+                        linked.rows[0].id,
+                        pending.hackerRankId || null,
+                        pending.rollNumber || null,
+                        pending.branch || null,
+                    ],
                 );
-                linked.rows[0].hacker_rank_id = pending.hackerRankId;
+                await client.query('COMMIT');
+                return updated.rows[0];
             }
             await client.query('COMMIT');
             return linked.rows[0];
@@ -338,23 +474,48 @@ async function findOrCreateOAuthMember(provider, identity, pending) {
 
         let member = await findMemberByEmail(identity.email, client);
         if (!member) {
-            if (pending.flow !== 'register' || !pending.hackerRankId) {
+            if (
+                pending.flow !== 'register' ||
+                !pending.hackerRankId ||
+                !pending.rollNumber ||
+                !pending.branch
+            ) {
                 const error = new Error('Registration is required before signing in.');
                 error.code = 'REGISTRATION_REQUIRED';
                 throw error;
             }
             const inserted = await client.query(
-                `INSERT INTO public.members (name, email, avatar_url, hacker_rank_id)
-                 VALUES ($1, $2, $3, $4)
+                `INSERT INTO public.members (name, email, avatar_url, hacker_rank_id, roll_number, branch)
+                 VALUES ($1, $2, $3, $4, $5, $6)
                  RETURNING *`,
-                [identity.name.slice(0, 150), identity.email, identity.avatarUrl, pending.hackerRankId],
+                [
+                    identity.name.slice(0, 150),
+                    identity.email,
+                    identity.avatarUrl,
+                    pending.hackerRankId,
+                    pending.rollNumber,
+                    pending.branch,
+                ],
             );
             member = inserted.rows[0];
-        } else if (pending.flow === 'register' && !member.hacker_rank_id) {
+        } else if (
+            pending.flow === 'register' &&
+            (!member.hacker_rank_id || !member.roll_number || !member.branch)
+        ) {
             const updated = await client.query(
-                `UPDATE public.members SET hacker_rank_id = $2, updated_at = CURRENT_TIMESTAMP
-                 WHERE id = $1 RETURNING *`,
-                [member.id, pending.hackerRankId],
+                `UPDATE public.members
+                 SET hacker_rank_id = COALESCE(hacker_rank_id, $2),
+                     roll_number = COALESCE(roll_number, $3),
+                     branch = COALESCE(branch, $4),
+                     updated_at = CURRENT_TIMESTAMP
+                 WHERE id = $1
+                 RETURNING *`,
+                [
+                    member.id,
+                    pending.hackerRankId || null,
+                    pending.rollNumber || null,
+                    pending.branch || null,
+                ],
             );
             member = updated.rows[0];
         }
@@ -379,6 +540,9 @@ export async function finishMemberOAuth(req, res) {
     const config = providerConfig(provider);
     const pending = req.session.memberOAuthState;
     delete req.session.memberOAuthState;
+    const returnTo = sanitizeMemberReturnPath(pending?.returnTo);
+    const nextSuffix = returnTo !== '/profile' ? `&next=${encodeURIComponent(returnTo)}` : '';
+
     if (
         !config ||
         !config.clientId ||
@@ -390,19 +554,78 @@ export async function finishMemberOAuth(req, res) {
         pending.expiresAt < Date.now() ||
         typeof req.query.code !== 'string'
     ) {
-        return res.redirect(frontendUrl('/account?error=oauth_failed'));
+        await saveSession(req).catch(() => {});
+        return res.redirect(frontendUrl(`/account?error=oauth_failed${nextSuffix}`));
     }
 
     try {
         const identity = await fetchOAuthIdentity(provider, req.query.code, config);
         const member = await findOrCreateOAuthMember(provider, identity, pending);
         await establishMemberSession(req, member.id);
-        return res.redirect(frontendUrl('/profile'));
+        return res.redirect(frontendUrl(returnTo));
     } catch (error) {
         if (error.code === 'REGISTRATION_REQUIRED') {
-            return res.redirect(frontendUrl('/account?error=registration_required'));
+            return res.redirect(frontendUrl(`/account?error=registration_required${nextSuffix}`));
         }
         console.error('Member OAuth sign-in failed:', error.message);
-        return res.redirect(frontendUrl('/account?error=oauth_failed'));
+        return res.redirect(frontendUrl(`/account?error=oauth_failed${nextSuffix}`));
+    }
+}
+
+export async function getMemberEventRegistrationStatus(req, res, next) {
+    try {
+        const { slugOrId } = req.params;
+        const existing = await findMemberEventRegistration(slugOrId, req.member);
+        return res.status(200).json({
+            success: true,
+            registered: Boolean(existing),
+            registration: existing,
+        });
+    } catch (err) {
+        return next(err);
+    }
+}
+
+export async function registerMemberForEvent(req, res, next) {
+    try {
+        const { slugOrId } = req.params;
+        // Derive identity strictly from authenticated req.member session (never trust request body user_id/member_id)
+        const result = await createMemberRegistrationTransactional(slugOrId, req.member);
+
+        return res.status(201).json({
+            success: true,
+            message: 'Registration confirmed! Your account is now registered for this event.',
+            registrationId: result.registration.id,
+            registrationCount: result.registrationCount,
+            registration: {
+                id: result.registration.id,
+                event_id: result.registration.event_id,
+                created_at: result.registration.created_at,
+            },
+        });
+    } catch (err) {
+        return next(err);
+    }
+}
+
+export async function listMyEventRegistrations(req, res, next) {
+    try {
+        const { page, limit, offset } = parsePaginationParams(req.query, {
+            defaultLimit: 20,
+            maxLimit: 100,
+        });
+        const repoResult = await findRegistrationsByMember(req.member, { page, limit, offset });
+        const rows = Array.isArray(repoResult) ? repoResult : repoResult.rows;
+        const total = Array.isArray(repoResult) ? repoResult.length : repoResult.total;
+
+        return res.status(200).json({
+            success: true,
+            count: rows.length,
+            totalCount: total,
+            pagination: formatPaginationMeta({ page, limit, total }),
+            registrations: rows,
+        });
+    } catch (err) {
+        return next(err);
     }
 }

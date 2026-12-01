@@ -123,7 +123,7 @@
   border-radius: 50%;
   background: #34d399;
   box-shadow: 0 0 8px #34d399;
-  animation: livePulse 2s infinite;
+  animation: live-pulse 2s infinite;
 }
 
 .event-detail-title {
@@ -203,10 +203,10 @@
   display: block;
 }
 
-/* Event description layout */
+/* Event description & registration layout */
 .event-detail-columns {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 410px;
   gap: 2.5rem;
   align-items: start;
 }
@@ -258,4 +258,304 @@
 
 .event-desc-text p:last-child {
   margin-bottom: 0;
+}
+
+.event-meta-pill.status-pill.is-closed {
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+.event-meta-pill.status-pill.is-closed .status-dot-live {
+  background: #94a3b8;
+  box-shadow: none;
+  animation: none;
+}
+
+.event-register-card {
+  position: sticky;
+  top: 90px;
+  background: linear-gradient(135deg, rgb(22 22 34 / 95%) 0%, rgb(14 14 22 / 98%) 100%);
+  border: 1px solid rgb(167 139 250 / 25%);
+  box-shadow: 0 15px 45px rgb(0 0 0 / 50%), 0 0 30px rgb(147 51 234 / 10%);
+  border-radius: 24px;
+  padding: 2rem;
+  backdrop-filter: blur(20px);
+}
+
+.register-card-header {
+  margin-bottom: 1.5rem;
+}
+
+.register-card-header .kicker {
+  display: block;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.72rem;
+  color: #34d399;
+  letter-spacing: 0.12em;
+  margin-bottom: 0.25rem;
+}
+
+.register-card-header h3 {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: #fff;
+  margin: 0 0 0.35rem;
+}
+
+.register-card-header p {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  margin: 0;
+}
+
+.event-dynamic-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.form-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+
+.field-required {
+  color: #f43f5e;
+}
+
+.field-optional {
+  font-size: 0.7rem;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.field-input,
+.field-textarea,
+.field-select {
+  width: 100%;
+  background: rgb(255 255 255 / 4%);
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 12px;
+  padding: 11px 14px;
+  color: #f8fafc;
+  font-size: 0.92rem;
+  font-family: inherit;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.field-input:focus,
+.field-textarea:focus,
+.field-select:focus {
+  border-color: #a78bfa;
+  background: rgb(255 255 255 / 7%);
+  box-shadow: 0 0 0 3px rgb(167 139 250 / 20%);
+}
+
+.field-select option {
+  background: #0f0f17;
+  color: #f1f5f9;
+}
+
+.form-alert-error {
+  background: rgb(239 68 68 / 12%);
+  border: 1px solid rgb(239 68 68 / 35%);
+  color: #fca5a5;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.event-register-submit-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px;
+  background: linear-gradient(135deg, #9333ea 0%, #6366f1 100%);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 0.35rem;
+  box-shadow: 0 4px 15px rgb(147 51 234 / 30%);
+  transition: all 0.2s ease;
+}
+
+.event-register-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.registration-closed-box {
+  background: rgb(255 255 255 / 3%);
+  border: 1px dashed rgb(255 255 255 / 14%);
+  border-radius: 14px;
+  padding: 1.35rem;
+}
+
+.closed-badge-pill {
+  display: inline-block;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  color: #cbd5e1;
+  background: rgb(148 163 184 / 15%);
+  border: 1px solid rgb(148 163 184 / 30%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 0.75rem;
+}
+
+.closed-reason {
+  color: #cbd5e1;
+  font-size: 0.9rem;
+  margin: 0 0 0.5rem;
+  line-height: 1.5;
+}
+
+.closed-window-meta {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin: 0.25rem 0 0;
+}
+
+.registration-success-box {
+  text-align: center;
+  padding: 1rem 0.25rem;
+}
+
+.success-badge-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgb(16 185 129 / 15%);
+  border: 2px solid #10b981;
+  color: #10b981;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin: 0 auto 1rem;
+}
+
+.registration-success-box h4 {
+  font-size: 1.25rem;
+  color: #fff;
+  margin: 0 0 0.4rem;
+}
+
+.registration-success-box p {
+  color: #94a3b8;
+  font-size: 0.88rem;
+  margin: 0 0 1rem;
+}
+
+.reg-id-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgb(255 255 255 / 5%);
+  border: 1px dashed rgb(167 139 250 / 40%);
+  padding: 8px 14px;
+  border-radius: 10px;
+  margin-bottom: 1rem;
+}
+
+.reg-id-badge span {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.reg-id-badge strong {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.95rem;
+  color: #34d399;
+}
+
+.registration-success-box .success-sub {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.register-reset-btn {
+  background: transparent;
+  border: 1px solid rgb(255 255 255 / 15%);
+  color: #cbd5e1;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-family: 'DM Mono', monospace;
+  cursor: pointer;
+}
+
+.one-click-reg-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.one-click-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  border: 1px solid rgb(167 139 250 / 28%);
+  background: rgb(139 92 246 / 10%);
+}
+
+.one-click-identity-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  color: #c4b5fd;
+}
+
+.one-click-identity strong {
+  color: #f8fafc;
+  font-size: 0.96rem;
+}
+
+.one-click-identity span:last-child {
+  color: #94a3b8;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.one-click-note {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.already-registered-btn {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgb(52 211 153 / 40%);
+  background: rgb(16 185 129 / 14%);
+  color: #6ee7b7;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: not-allowed;
 }

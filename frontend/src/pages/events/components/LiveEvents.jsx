@@ -2,6 +2,25 @@ import { useState, useEffect } from 'react';
 import { apiRequest } from '../../../lib/api';
 import { navigateTo } from '../../../lib/navigation';
 
+function getPublicStatusMeta(event) {
+    if (event.status === 'cancelled') {
+        return { label: 'CANCELLED', variant: 'cancelled' };
+    }
+    if (event.status === 'completed') {
+        return { label: 'COMPLETED', variant: 'completed' };
+    }
+    if (event.registration_availability?.isOpen) {
+        return { label: 'REGISTRATION OPEN', variant: 'open' };
+    }
+    if (event.registration_availability?.state === 'full') {
+        return { label: 'CAPACITY FULL', variant: 'closed' };
+    }
+    if (event.registration_availability?.state === 'scheduled') {
+        return { label: 'OPENS SOON', variant: 'closed' };
+    }
+    return { label: 'REGISTRATION CLOSED', variant: 'closed' };
+}
+
 export default function LiveEvents({ onOpenCreateModal }) {
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -63,7 +82,7 @@ export default function LiveEvents({ onOpenCreateModal }) {
                 <div className="live-events-title-wrap">
                     <div className="live-badge-row">
                         <span className="live-indicator-dot" aria-hidden="true" />
-                        <span className="kicker">CURRENT & UPCOMING / LIVE NOW</span>
+                        <span className="kicker">CURRENT & UPCOMING / PUBLISHED EVENTS</span>
                     </div>
                     <h2>
                         Live
@@ -110,7 +129,7 @@ export default function LiveEvents({ onOpenCreateModal }) {
                             <line x1="12" y1="2" x2="12" y2="12" strokeDasharray="2 2" />
                         </svg>
                     </div>
-                    <h3>No Live Events Currently Active</h3>
+                    <h3>No Published Events Currently Active</h3>
                     <p className="empty-sub">
                         New coding competitions, workshops, and hackathons are being scheduled by the IET team.
                         Check back soon!
@@ -128,59 +147,72 @@ export default function LiveEvents({ onOpenCreateModal }) {
                 </div>
             ) : (
                 <div className="live-events-grid">
-                    {events.map((event) => (
-                        <article
-                            key={event.id}
-                            className="live-event-card interactive-card"
-                            onClick={() => handleCardClick(event.slug)}
-                            role="button"
-                            tabIndex={0}
-                            aria-label={`View details for ${event.title}`}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    handleCardClick(event.slug);
-                                }
-                            }}
-                        >
-                            <div className="live-card-glow" aria-hidden="true" />
-                            
-                            <div className="live-card-meta-top">
-                                <span className="live-type-pill">{event.event_type || 'Event'}</span>
-                                <span className="live-status-pill">
-                                    <span className="live-pulse-dot" /> LIVE EVENT
-                                </span>
-                            </div>
+                    {events.map((event) => {
+                        const statusMeta = getPublicStatusMeta(event);
+                        const isRegOpen = Boolean(event.registration_availability?.isOpen);
 
-                            <div className="live-card-content">
-                                <h3 className="live-card-title">{event.title}</h3>
-                                {event.tagline && <p className="live-card-tagline">{event.tagline}</p>}
-                                <p className="live-card-desc">
-                                    {event.description?.length > 140
-                                        ? `${event.description.slice(0, 140)}...`
-                                        : event.description}
-                                </p>
-                            </div>
+                        return (
+                            <article
+                                key={event.id}
+                                className="live-event-card interactive-card"
+                                onClick={() => handleCardClick(event.slug)}
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`View details for ${event.title}`}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        handleCardClick(event.slug);
+                                    }
+                                }}
+                            >
+                                <div className="live-card-glow" aria-hidden="true" />
 
-                            <div className="live-card-details">
-                                <div className="live-detail-item">
-                                    <span className="live-detail-label">WHEN</span>
-                                    <span className="live-detail-val">{event.event_date}</span>
+                                <div className="live-card-meta-top">
+                                    <span className="live-type-pill">{event.event_type || 'Event'}</span>
+                                    <span className={`live-status-pill is-${statusMeta.variant}`}>
+                                        <span className="live-pulse-dot" /> {statusMeta.label}
+                                    </span>
                                 </div>
-                                <div className="live-detail-item">
-                                    <span className="live-detail-label">WHERE</span>
-                                    <span className="live-detail-val">{event.venue || 'BIT Mesra'}</span>
+
+                                <div className="live-card-content">
+                                    <h3 className="live-card-title">{event.title}</h3>
+                                    {event.tagline && <p className="live-card-tagline">{event.tagline}</p>}
+                                    <p className="live-card-desc">
+                                        {event.description?.length > 140
+                                            ? `${event.description.slice(0, 140)}...`
+                                            : event.description}
+                                    </p>
                                 </div>
-                            </div>
 
-                            <div className="live-card-footer">
+                                <div className="live-card-details">
+                                    <div className="live-detail-item">
+                                        <span className="live-detail-label">WHEN</span>
+                                        <span className="live-detail-val">
+                                            {event.event_date}
+                                            {event.event_time ? ` · ${event.event_time}` : ''}
+                                        </span>
+                                    </div>
+                                    <div className="live-detail-item">
+                                        <span className="live-detail-label">WHERE</span>
+                                        <span className="live-detail-val">{event.venue || 'BIT Mesra'}</span>
+                                    </div>
+                                </div>
 
-                                <span className="live-action-link">
-                                    View Brief <span className="arrow-icon">↗</span>
-                                </span>
-                            </div>
-                        </article>
-                    ))}
+                                <div className="live-card-footer">
+                                    <span className="live-attendee-count">
+                                        {event.registration_count ?? 0}
+                                        {event.max_capacity ? ` / ${event.max_capacity}` : ''} registered
+                                    </span>
+
+                                    <span className="live-action-link">
+                                        {isRegOpen ? 'View Brief & Register' : 'View Brief'}{' '}
+                                        <span className="arrow-icon">↗</span>
+                                    </span>
+                                </div>
+                            </article>
+                        );
+                    })}
                 </div>
             )}
         </section>

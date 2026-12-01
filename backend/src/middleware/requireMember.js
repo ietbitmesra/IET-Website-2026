@@ -1,4 +1,5 @@
 import { findMemberById } from '../repositories/member.repository.js';
+import { getMemberCookieOptions } from '../config/security.js';
 
 export async function requireMember(req, res, next) {
     try {
@@ -14,12 +15,7 @@ export async function requireMember(req, res, next) {
         if (!member) {
             return req.session.destroy((error) => {
                 if (error) return next(error);
-                res.clearCookie('iet.member.sid', {
-                    httpOnly: true,
-                    secure: process.env.NODE_ENV === 'production',
-                    sameSite: process.env.COOKIE_SAME_SITE || 'lax',
-                    path: '/api/member',
-                });
+                res.clearCookie('iet.member.sid', getMemberCookieOptions());
                 return res.status(401).json({
                     success: false,
                     message: 'Authentication required.',

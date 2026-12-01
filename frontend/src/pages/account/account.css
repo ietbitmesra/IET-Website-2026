@@ -343,6 +343,16 @@
     border-color: #a78bfa;
 }
 
+.member-select {
+    color-scheme: dark;
+    cursor: pointer;
+}
+
+.member-select option {
+    background-color: #14151d;
+    color: #f3f4f1;
+}
+
 @media (max-width: 520px) {
     .member-profile-heading {
         align-items: start;
@@ -352,4 +362,104 @@
         align-items: start;
         flex-direction: column;
     }
+}
+
+.member-registrations-card {
+    margin-top: 1.5rem;
+}
+
+.member-registrations-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.member-registrations-head h2 {
+    margin: 0;
+    color: var(--text, #f3f4f1);
+    font-size: 1.2rem;
+}
+
+.member-registrations-empty {
+    padding: 1.15rem;
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.025);
+}
+
+.member-registrations-list {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.member-registration-item {
+    display: grid;
+    gap: 0.45rem;
+    padding: 1.05rem 1.15rem;
+    border: 1px solid rgba(167, 139, 250, 0.24);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.member-registration-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.member-reg-type-pill,
+.member-reg-pass-pill {
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font: 0.72rem 'DM Mono', monospace;
+}
+
+.member-reg-type-pill {
+    border: 1px solid rgba(167, 139, 250, 0.3);
+    background: rgba(139, 92, 246, 0.14);
+    color: #d8b4fe;
+}
+
+.member-reg-pass-pill {
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    background: rgba(16, 185, 129, 0.14);
+    color: #6ee7b7;
+}
+
+.member-registration-item h3 {
+    margin: 0;
+    font-size: 1.02rem;
+}
+
+.member-registration-item h3 a {
+    color: var(--text, #f3f4f1);
+    text-decoration: none;
+}
+
+.member-registration-item h3 a:hover {
+    color: #c4b5fd;
+    text-decoration: underline;
+}
+
+.member-reg-meta {
+    margin: 0;
+    color: var(--muted, #a4a9ae);
+    font-size: 0.82rem;
+}
+
+.member-reg-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+    font: 0.75rem 'DM Mono', monospace;
+    color: #94a3b8;
+}
+
+.member-reg-status {
+    color: #c4b5fd;
 }

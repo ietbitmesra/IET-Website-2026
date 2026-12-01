@@ -1,8 +1,6 @@
-import { validateLoginInput } from "../validators/auth.validator.js";
-import {
-    authenticateAdmin,
-    getAuthenticatedAdmin,
-} from "../services/auth.service.js";
+import { validateLoginInput } from '../validators/auth.validator.js';
+import { getAdminCookieOptions } from '../config/security.js';
+import { authenticateAdmin } from '../services/auth.service.js';
 
 export async function login(req, res, next) {
     try {
@@ -23,7 +21,7 @@ export async function login(req, res, next) {
         if (!admin) {
             return res.status(401).json({
                 success: false,
-                message: "Invalid email or password",
+                message: 'Invalid email or password',
             });
         }
 
@@ -34,7 +32,7 @@ export async function login(req, res, next) {
                 if (saveError) return next(saveError);
                 return res.status(200).json({
                     success: true,
-                    message: "Login successful.",
+                    message: 'Login successful.',
                     admin: {
                         id: admin.id,
                         name: admin.name,
@@ -50,64 +48,29 @@ export async function login(req, res, next) {
 }
 
 export async function logout(req, res, next) {
-    const cookieOptions = {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.COOKIE_SAME_SITE || "lax",
-        path: "/",
-    };
+    const cookieOptions = getAdminCookieOptions();
 
     if (!req.session) {
-        res.clearCookie("connect.sid", cookieOptions);
+        res.clearCookie('connect.sid', cookieOptions);
         return res.status(200).json({
             success: true,
-            message: "Logout successful",
+            message: 'Logout successful',
         });
     }
 
     req.session.destroy((error) => {
         if (error) return next(error);
-        res.clearCookie("connect.sid", cookieOptions);
+        res.clearCookie('connect.sid', cookieOptions);
         return res.status(200).json({
             success: true,
-            message: "Logout successful",
+            message: 'Logout successful',
         });
     });
 }
 
-export async function getCurrentAdmin(req, res, next) {
-    try {
-        if (req.admin) {
-            return res.status(200).json({
-                success: true,
-                admin: req.admin,
-            });
-        }
-
-        const adminId = req.session?.adminId;
-        if (!adminId) {
-            return res.status(401).json({
-                success: false,
-                message: "Authentication required.",
-            });
-        }
-        const admin = await getAuthenticatedAdmin(adminId);
-        if (!admin) {
-            return res.status(401).json({
-                success: false,
-                message: "Authentication required.",
-            });
-        }
-        return res.status(200).json({
-            success: true,
-            admin: {
-                id: admin.id,
-                name: admin.name,
-                email: admin.college_email,
-                role: admin.role,
-            },
-        });
-    } catch (error) {
-        next(error);
-    }
+export async function getCurrentAdmin(req, res) {
+    return res.status(200).json({
+        success: true,
+        admin: req.admin,
+    });
 }

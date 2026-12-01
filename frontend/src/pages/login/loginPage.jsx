@@ -249,7 +249,7 @@ export default function LoginPage() {
                                     )}
                                 </button>
 
-                                <div className="demo-credentials-prompt">
+                                {/* <div className="demo-credentials-prompt">
                                     <button
                                         type="button"
                                         className="demo-autofill-btn"
@@ -260,7 +260,7 @@ export default function LoginPage() {
                                     >
                                         ⚡ Fill Demo Admin (test.24@bitmesra.ac.in)
                                     </button>
-                                </div>
+                                </div> */}
                             </form>
                         </div>
                     </div>
