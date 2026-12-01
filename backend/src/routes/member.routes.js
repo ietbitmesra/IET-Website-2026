@@ -2,11 +2,15 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import { requireMember } from '../middleware/requireMember.js';
+import { requireTrustedOrigin } from '../config/security.js';
 import {
     deleteMemberAvatar,
     finishMemberOAuth,
     getCurrentMember,
+    getMemberEventRegistrationStatus,
+    listMyEventRegistrations,
     logoutMember,
+    registerMemberForEvent,
     startMemberRegistrationOAuth,
     startMemberOAuth,
     updateMemberProfile,
@@ -21,6 +25,20 @@ const registrationLimiter = rateLimit({
     legacyHeaders: false,
     message: { success: false, message: 'Too many account requests. Try again later.' },
 });
+const eventRegistrationLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many event registration requests. Please wait a moment and try again.' },
+});
+const profileUpdateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many profile updates. Please wait a moment and try again.' },
+});
 const avatarUpload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 2 * 1024 * 1024 },
@@ -31,22 +49,6 @@ const avatarUpload = multer({
         return callback(null, true);
     },
 });
-
-function requireTrustedOrigin(req, res, next) {
-    const origin = req.get('origin');
-    const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
-        .split(',')
-        .map((url) => url.trim().replace(/\/+$/, ''))
-        .filter(Boolean);
-
-    if (!origin || !allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
-        return res.status(403).json({
-            success: false,
-            message: 'A trusted website origin is required for this request.',
-        });
-    }
-    return next();
-}
 
 function handleAvatarUpload(req, res, next) {
     avatarUpload.single('avatar')(req, res, (error) => {
@@ -77,8 +79,12 @@ router.get('/auth/oauth/:provider', startMemberOAuth);
 router.post('/auth/oauth/:provider/register', registrationLimiter, startMemberRegistrationOAuth);
 router.get('/auth/oauth/:provider/callback', finishMemberOAuth);
 
-router.put('/profile', requireMember, updateMemberProfile);
-router.put('/profile/avatar', requireMember, handleAvatarUpload, uploadMemberAvatar);
-router.delete('/profile/avatar', requireMember, deleteMemberAvatar);
+router.put('/profile', profileUpdateLimiter, requireMember, updateMemberProfile);
+router.put('/profile/avatar', profileUpdateLimiter, requireMember, handleAvatarUpload, uploadMemberAvatar);
+router.delete('/profile/avatar', profileUpdateLimiter, requireMember, deleteMemberAvatar);
+
+router.get('/registrations', requireMember, listMyEventRegistrations);
+router.get('/events/:slugOrId/registration', requireMember, getMemberEventRegistrationStatus);
+router.post('/events/:slugOrId/register', eventRegistrationLimiter, requireMember, registerMemberForEvent);
 
 export default router;

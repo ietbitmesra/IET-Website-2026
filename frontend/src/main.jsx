@@ -15,6 +15,8 @@ import StandalonePage from './pages/standalone/StandalonePage';
 import TeamPage from './pages/team/TeamPage';
 import JoinIetPage from './pages/join/JoinIetPage';
 import LoginPage from './pages/login/loginPage';
+import AdminEventRegistrationsPage from './pages/login/components/AdminEventRegistrationsPage';
+import AdminAllRegistrationsPage from './pages/login/components/AdminAllRegistrationsPage';
 import AccountPage from './pages/account/AccountPage';
 import ProfilePage from './pages/account/ProfilePage';
 
@@ -219,6 +221,12 @@ function App() {
   if (path === '/gallery') return <GalleryPage />;
   if (path === '/join') return <JoinIetPage />;
   if (path === '/login') return <LoginPage />;
+  if (path === '/admin/registrations') return <AdminAllRegistrationsPage />;
+  const adminEventRegsMatch = path.match(/^\/admin\/events\/([^/]+)\/registrations\/?$/);
+  if (adminEventRegsMatch) {
+    const targetEventId = decodeURIComponent(adminEventRegsMatch[1]);
+    return <AdminEventRegistrationsPage key={targetEventId} eventId={targetEventId} />;
+  }
   if (path === '/account') return <AccountPage />;
   if (path === '/profile') return <ProfilePage />;
   if (path !== '/') return <StandalonePage path={path} />;

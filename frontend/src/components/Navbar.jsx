@@ -1,25 +1,144 @@
 import { useState, useEffect, useRef } from 'react';
 import Logo from './Logo';
 import { apiRequest } from '../lib/api';
+import { navigateTo } from '../lib/navigation';
 
 function getInitials(name) {
-  if (!name) return 'A';
+  if (!name) return 'U';
   return name
-    .split(' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
     .map((part) => part[0])
     .join('')
     .toUpperCase()
-    .slice(0, 2);
+    .slice(0, 2) || 'U';
+}
+
+function NavAccountMenu({
+  variant,
+  account,
+  isOpen,
+  onToggle,
+  actionHref,
+  actionLabel,
+  actionIcon,
+  onNavigate,
+  onLogout,
+  brokenAvatarUrl,
+  onAvatarError,
+}) {
+  const displayName = account.name || (variant === 'admin' ? 'Admin' : 'Account');
+  const showAvatarImg = Boolean(account.avatar) && brokenAvatarUrl !== account.avatar;
+
+  return (
+    <div className="nav-profile-wrapper">
+      <button
+        type="button"
+        className={`nav-cta nav-profile-cta ${variant === 'member' ? 'nav-member-cta' : ''}`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onToggle();
+        }}
+        onMouseDown={(e) => {
+          e.stopPropagation();
+        }}
+        aria-expanded={isOpen}
+        aria-haspopup="true"
+        title={`Logged in as ${displayName}${account.email ? ` (${account.email})` : ''}`}
+      >
+        {showAvatarImg ? (
+          <img
+            key={account.avatar}
+            src={account.avatar}
+            alt=""
+            className="nav-profile-avatar-img"
+            onError={() => onAvatarError(account.avatar)}
+          />
+        ) : (
+          <span className="nav-profile-avatar">{getInitials(displayName)}</span>
+        )}
+        <span className="nav-profile-name">{displayName.split(' ')[0]}</span>
+        <svg
+          className={`nav-profile-chevron ${isOpen ? 'open' : ''}`}
+          width="10"
+          height="10"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      {isOpen && (
+        <div className="nav-profile-dropdown" role="menu">
+          <div className="nav-profile-dropdown-user">
+            <div className="nav-profile-dropdown-user-row">
+              <p className="nav-profile-dropdown-name">{displayName}</p>
+            </div>
+            {variant === 'member' && account.email && (
+              <p className="nav-profile-dropdown-email">{account.email}</p>
+            )}
+          </div>
+
+          <div className="nav-profile-dropdown-divider" />
+
+          <div className="nav-profile-dropdown-actions">
+            <a
+              href={actionHref}
+              className="nav-profile-dropdown-manage"
+              onClick={onNavigate(actionHref)}
+            >
+              {actionIcon}
+              <span>{actionLabel}</span>
+            </a>
+
+            <button
+              type="button"
+              className="nav-profile-dropdown-logout"
+              onClick={onLogout}
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>Log Out</span>
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
   const [admin, setAdmin] = useState(null);
-  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-  const profileRef = useRef(null);
+  const [member, setMember] = useState(null);
+  const [brokenAvatarUrl, setBrokenAvatarUrl] = useState('');
+  const [openDropdown, setOpenDropdown] = useState(null);
+  const navRef = useRef(null);
 
   useEffect(() => {
     let isMounted = true;
-    async function checkAuth() {
+
+    async function checkAdminAuth() {
       try {
         const data = await apiRequest('/api/auth/me');
         if (isMounted && data.success && data.admin) {
@@ -32,57 +151,93 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
       }
     }
 
-    checkAuth();
+    async function checkMemberAuth() {
+      try {
+        const data = await apiRequest('/api/member/auth/me');
+        if (isMounted && data.success && data.member) {
+          setMember(data.member);
+          return;
+        }
+        if (isMounted) setMember(null);
+      } catch {
+        if (isMounted) setMember(null);
+      }
+    }
 
-    const handleAuthChange = (e) => {
+    checkAdminAuth();
+    checkMemberAuth();
+
+    const handleAdminAuthChange = (e) => {
       if (e?.detail !== undefined) {
         setAdmin(e.detail);
       } else {
-        checkAuth();
+        checkAdminAuth();
+      }
+    };
+
+    const handleMemberAuthChange = (e) => {
+      if (e?.detail !== undefined) {
+        setMember(e.detail);
+      } else {
+        checkMemberAuth();
       }
     };
 
     const handleClickOutside = (e) => {
-      if (profileRef.current && !e.target.closest('.nav-profile-wrapper')) {
-        setProfileDropdownOpen(false);
+      if (navRef.current && !e.target.closest('.nav-profile-wrapper')) {
+        setOpenDropdown(null);
       }
     };
 
-    window.addEventListener('iet-auth-change', handleAuthChange);
+    window.addEventListener('iet-auth-change', handleAdminAuthChange);
+    window.addEventListener('iet-member-auth-change', handleMemberAuthChange);
     document.addEventListener('mousedown', handleClickOutside);
     return () => {
       isMounted = false;
-      window.removeEventListener('iet-auth-change', handleAuthChange);
+      window.removeEventListener('iet-auth-change', handleAdminAuthChange);
+      window.removeEventListener('iet-member-auth-change', handleMemberAuthChange);
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, []);
 
-  async function handleLogout() {
+  async function handleAdminLogout() {
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' });
     } catch {
       // Clear anyway
     } finally {
       setAdmin(null);
-      setProfileDropdownOpen(false);
+      setOpenDropdown(null);
       window.dispatchEvent(new CustomEvent('iet-auth-change', { detail: null }));
     }
   }
 
-  const handleNavigateToManage = (e) => {
-    e.preventDefault();
-    setProfileDropdownOpen(false);
-    setMenuOpen(false);
-    if (window.location.pathname !== '/login') {
-      window.history.pushState({}, '', '/login');
-      window.dispatchEvent(new PopStateEvent('popstate'));
+  async function handleMemberLogout() {
+    try {
+      await apiRequest('/api/member/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear anyway
+    } finally {
+      setMember(null);
+      setOpenDropdown(null);
+      setMenuOpen(false);
+      window.dispatchEvent(new CustomEvent('iet-member-auth-change', { detail: null }));
+      if (window.location.pathname === '/profile') {
+        navigateTo('/account');
+      }
     }
-    window.scrollTo(0, 0);
+  }
+
+  const handleNavigate = (targetPath) => (e) => {
+    e.preventDefault();
+    setOpenDropdown(null);
+    setMenuOpen(false);
+    navigateTo(targetPath);
   };
 
   return (
     <header className="nav">
-      <div className="nav-inner">
+      <div className="nav-inner" ref={navRef}>
         <Logo />
         <nav className={menuOpen ? 'open' : ''}>
           <a
@@ -108,112 +263,79 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
               {x}
             </a>
           ))}
-          <a
-            className={currentPath === '/account' || currentPath === '/profile' ? 'active' : ''}
-            href="/account"
-            onClick={() => setMenuOpen(false)}
-          >
-            Register
-          </a>
-          {admin ? (
-            <div className="nav-profile-wrapper" ref={profileRef}>
-              <button
-                type="button"
-                className="nav-cta nav-profile-cta"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setProfileDropdownOpen((prev) => !prev);
-                }}
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                }}
-                aria-expanded={profileDropdownOpen}
-                aria-haspopup="true"
-                title={`Logged in as ${admin.name} (${admin.email})`}
-              >
-                <span className="nav-profile-avatar">{getInitials(admin.name)}</span>
-                <span className="nav-profile-name">{admin.name.split(' ')[0]}</span>
-                {/* <span className="nav-profile-status" aria-hidden="true" /> */}
+
+          {/* Non-member Register / Profile slot */}
+          {member ? (
+            <NavAccountMenu
+              variant="member"
+              account={member}
+              isOpen={openDropdown === 'member'}
+              onToggle={() => setOpenDropdown((prev) => (prev === 'member' ? null : 'member'))}
+              actionHref="/profile"
+              actionLabel="My Profile"
+              actionIcon={(
                 <svg
-                  className={`nav-profile-chevron ${profileDropdownOpen ? 'open' : ''}`}
-                  width="10"
-                  height="10"
+                  width="13"
+                  height="13"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2.5"
+                  strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
                 >
-                  <polyline points="6 9 12 15 18 9" />
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
                 </svg>
-              </button>
-
-              {profileDropdownOpen && (
-                <div className="nav-profile-dropdown" role="menu">
-                  <div className="nav-profile-dropdown-user">
-                    <div className="nav-profile-dropdown-user-row">
-                      <p className="nav-profile-dropdown-name">{admin.name}</p>
-                      {/* <span className="nav-profile-dropdown-role">Admin</span> */}
-                    </div>
-                    {/* <p className="nav-profile-dropdown-email">{admin.email}</p> */}
-                  </div>
-
-                  <div className="nav-profile-dropdown-divider" />
-
-                  <div className="nav-profile-dropdown-actions">
-                    <a
-                      href="/login"
-                      className="nav-profile-dropdown-manage"
-                      onClick={handleNavigateToManage}
-                    >
-                      <svg
-                        width="13"
-                        height="13"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <rect x="3" y="3" width="7" height="7" />
-                        <rect x="14" y="3" width="7" height="7" />
-                        <rect x="14" y="14" width="7" height="7" />
-                        <rect x="3" y="14" width="7" height="7" />
-                      </svg>
-                      <span>Manage</span>
-                    </a>
-
-                    <button
-                      type="button"
-                      className="nav-profile-dropdown-logout"
-                      onClick={handleLogout}
-                    >
-                      <svg
-                        width="13"
-                        height="13"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                        <polyline points="16 17 21 12 16 7" />
-                        <line x1="21" y1="12" x2="9" y2="12" />
-                      </svg>
-                      <span>Log Out</span>
-                    </button>
-                  </div>
-                </div>
               )}
-            </div>
+              onNavigate={handleNavigate}
+              onLogout={handleMemberLogout}
+              brokenAvatarUrl={brokenAvatarUrl}
+              onAvatarError={setBrokenAvatarUrl}
+            />
+          ) : (
+            <a
+              className={currentPath === '/account' || currentPath === '/profile' ? 'active' : ''}
+              href="/account"
+              onClick={() => setMenuOpen(false)}
+            >
+              Register
+            </a>
+          )}
+
+          {/* Separate Admin Login / Profile slot */}
+          {admin ? (
+            <NavAccountMenu
+              variant="admin"
+              account={admin}
+              isOpen={openDropdown === 'admin'}
+              onToggle={() => setOpenDropdown((prev) => (prev === 'admin' ? null : 'admin'))}
+              actionHref="/login"
+              actionLabel="Manage"
+              actionIcon={(
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="3" width="7" height="7" />
+                  <rect x="14" y="3" width="7" height="7" />
+                  <rect x="14" y="14" width="7" height="7" />
+                  <rect x="3" y="14" width="7" height="7" />
+                </svg>
+              )}
+              onNavigate={handleNavigate}
+              onLogout={handleAdminLogout}
+              brokenAvatarUrl={brokenAvatarUrl}
+              onAvatarError={setBrokenAvatarUrl}
+            />
           ) : (
             <a className="nav-cta" href="/login" onClick={() => setMenuOpen(false)}>
               Login

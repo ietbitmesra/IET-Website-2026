@@ -1,7 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import PaginationBar from '../../components/PaginationBar';
 import { apiRequest } from '../../lib/api';
+import {
+    isValidBranchCode,
+    isValidRollNumber,
+    normalizeBranchCode,
+    normalizeRollNumber,
+} from '../../lib/memberProfile';
 import './account.css';
 
 const DOMAINS = ['CP/DSA', 'Development', 'Design'];
@@ -16,6 +23,8 @@ function candidateFields(member) {
     return {
         name: member.name || '',
         hackerRankId: member.hackerRankId || '',
+        rollNumber: member.rollNumber || '',
+        branch: member.branch || '',
         leetcodeId: member.leetcodeId || '',
         codeforcesId: member.codeforcesId || '',
         githubProfileId: member.githubProfileId || '',
@@ -31,7 +40,45 @@ export default function ProfilePage() {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [myRegistrations, setMyRegistrations] = useState([]);
+    const [regPage, setRegPage] = useState(1);
+    const [regPagination, setRegPagination] = useState({
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 1,
+        hasNext: false,
+        hasPrev: false,
+    });
+    const [regLoading, setRegLoading] = useState(false);
+    const [regError, setRegError] = useState('');
     const fileInput = useRef(null);
+
+    const loadMyRegistrations = useCallback(async (targetPage = regPage) => {
+        setRegLoading(true);
+        setRegError('');
+        try {
+            const regRes = await apiRequest(`/api/member/registrations?page=${targetPage}&limit=10`);
+            if (regRes?.success) {
+                const rows = Array.isArray(regRes.registrations) ? regRes.registrations : [];
+                setMyRegistrations(rows);
+                setRegPagination(
+                    regRes.pagination || {
+                        page: targetPage,
+                        limit: 10,
+                        total: rows.length,
+                        totalPages: 1,
+                        hasNext: false,
+                        hasPrev: false,
+                    }
+                );
+            }
+        } catch (requestError) {
+            setRegError(requestError.message || 'Failed to load your event registrations.');
+        } finally {
+            setRegLoading(false);
+        }
+    }, [regPage]);
 
     useEffect(() => {
         let mounted = true;
@@ -40,6 +87,8 @@ export default function ProfilePage() {
                 if (!mounted) return;
                 setMember(data.member);
                 setCandidate(candidateFields(data.member));
+                window.dispatchEvent(new CustomEvent('iet-member-auth-change', { detail: data.member }));
+                loadMyRegistrations();
             })
             .catch(() => {
                 if (mounted) navigate('/account');
@@ -48,7 +97,7 @@ export default function ProfilePage() {
                 if (mounted) setLoading(false);
             });
         return () => { mounted = false; };
-    }, []);
+    }, [loadMyRegistrations]);
 
     function updateCandidate(field, value) {
         setCandidate((current) => ({ ...current, [field]: value }));
@@ -67,14 +116,42 @@ export default function ProfilePage() {
         event.preventDefault();
         setError('');
         setNotice('');
+
+        const normalizedRoll = normalizeRollNumber(candidate.rollNumber);
+        const normalizedBranch = normalizeBranchCode(candidate.branch);
+
+        if (!normalizedRoll && member?.rollNumber) {
+            setError('Roll Number cannot be cleared once set. Enter a valid Roll Number in the format BTECH/10XXX/2X.');
+            return;
+        }
+        if (normalizedRoll && !isValidRollNumber(normalizedRoll)) {
+            setError('Enter a valid Roll Number in the format BTECH/10XXX/2X (for example, BTECH/10555/25).');
+            return;
+        }
+        if (!normalizedBranch && member?.branch) {
+            setError('Branch cannot be cleared once set. Please select your branch.');
+            return;
+        }
+        if (normalizedBranch && !isValidBranchCode(normalizedBranch)) {
+            setError('Please select a valid branch.');
+            return;
+        }
+
+        const payload = {
+            ...candidate,
+            rollNumber: normalizedRoll,
+            branch: normalizedBranch,
+        };
+
         setSaving(true);
         try {
             const data = await apiRequest('/api/member/profile', {
                 method: 'PUT',
-                body: JSON.stringify(candidate),
+                body: JSON.stringify(payload),
             });
             setMember(data.member);
             setCandidate(candidateFields(data.member));
+            window.dispatchEvent(new CustomEvent('iet-member-auth-change', { detail: data.member }));
             setNotice('Your candidate profile has been saved.');
         } catch (requestError) {
             setError(requestError.message);
@@ -97,6 +174,7 @@ export default function ProfilePage() {
                 body: formData,
             });
             setMember(data.member);
+            window.dispatchEvent(new CustomEvent('iet-member-auth-change', { detail: data.member }));
             setNotice('Profile photo updated.');
         } catch (requestError) {
             setError(requestError.message);
@@ -113,6 +191,7 @@ export default function ProfilePage() {
         try {
             const data = await apiRequest('/api/member/profile/avatar', { method: 'DELETE' });
             setMember(data.member);
+            window.dispatchEvent(new CustomEvent('iet-member-auth-change', { detail: data.member }));
             setNotice('Profile photo removed.');
         } catch (requestError) {
             setError(requestError.message);
@@ -124,6 +203,7 @@ export default function ProfilePage() {
     async function signOut() {
         try {
             await apiRequest('/api/member/auth/logout', { method: 'POST' });
+            window.dispatchEvent(new CustomEvent('iet-member-auth-change', { detail: null }));
             navigate('/account');
         } catch (requestError) {
             setError(requestError.message);
@@ -196,6 +276,30 @@ export default function ProfilePage() {
                                     <input id="profile-hacker-rank" className="member-profile-input" value={candidate.hackerRankId} onChange={(event) => updateCandidate('hackerRankId', event.target.value)} maxLength="100" required />
                                     <small>Required for recruitment registration.</small>
 
+                                    <label className="form-label" htmlFor="profile-roll-number">Roll Number {member?.rollNumber ? <span aria-hidden="true">*</span> : null}</label>
+                                    <input
+                                        id="profile-roll-number"
+                                        className="member-profile-input"
+                                        value={candidate.rollNumber}
+                                        onChange={(event) => updateCandidate('rollNumber', event.target.value)}
+                                        placeholder="BTECH/10555/25"
+                                        maxLength="20"
+                                        required={Boolean(member?.rollNumber)}
+                                    />
+                                    <small>Format: BTECH/10XXX/2X (for example, BTECH/10555/25).</small>
+
+                                    <label className="form-label" htmlFor="profile-branch">Branch {member?.branch ? <span aria-hidden="true">*</span> : null}</label>
+                                    <input
+                                        id="profile-branch"
+                                        className="member-profile-input"
+                                        type="text"
+                                        maxLength="100"
+                                        placeholder="e.g., CSE, ECE, Chemical Engineering"
+                                        value={candidate.branch}
+                                        onChange={(event) => updateCandidate('branch', event.target.value)}
+                                        required={Boolean(member?.branch)}
+                                    />
+
                                     <label className="form-label" htmlFor="profile-leetcode">LeetCode ID</label>
                                     <input id="profile-leetcode" className="member-profile-input" value={candidate.leetcodeId} onChange={(event) => updateCandidate('leetcodeId', event.target.value)} maxLength="255" />
 
@@ -225,6 +329,95 @@ export default function ProfilePage() {
                                         {saving ? 'Saving…' : 'Save candidate profile'}
                                     </button>
                                 </form>
+                            </section>
+
+                            <section className="member-profile-card member-registrations-card" aria-labelledby="my-registrations-heading">
+                                <div className="member-registrations-head">
+                                    <div>
+                                        <span className="kicker"><span className="kicker-dot" /> EVENT PASSES</span>
+                                        <h2 id="my-registrations-heading">My Registrations</h2>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="member-secondary-button"
+                                        onClick={() => navigate('/events')}
+                                    >
+                                        Browse Events ↗
+                                    </button>
+                                </div>
+
+                                {regLoading ? (
+                                    <p className="member-form-description">Loading your event registrations…</p>
+                                ) : regError ? (
+                                    <div className="login-alert error" role="alert">
+                                        <p style={{ margin: '0 0 0.65rem' }}>{regError}</p>
+                                        <button
+                                            type="button"
+                                            className="member-secondary-button"
+                                            onClick={loadMyRegistrations}
+                                        >
+                                            Retry
+                                        </button>
+                                    </div>
+                                ) : myRegistrations.length === 0 ? (
+                                    <div className="member-registrations-empty">
+                                        <p className="member-form-description" style={{ margin: 0 }}>
+                                            You have not registered for any club events yet. Visit an active event page to register with one click.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <div className="member-registrations-list">
+                                            {myRegistrations.map((item) => (
+                                                <article key={item.registrationId} className="member-registration-item">
+                                                    <div className="member-registration-top">
+                                                        <span className="member-reg-type-pill">
+                                                            {item.event?.event_type || 'Event'}
+                                                        </span>
+                                                        <span className="member-reg-pass-pill">
+                                                            #REG-{item.registrationId}
+                                                        </span>
+                                                    </div>
+                                                    <h3>
+                                                        <a
+                                                            href={`/events/${item.event?.slug}`}
+                                                            onClick={(e) => {
+                                                                e.preventDefault();
+                                                                navigate(`/events/${item.event?.slug}`);
+                                                            }}
+                                                        >
+                                                            {item.event?.title}
+                                                        </a>
+                                                    </h3>
+                                                    <p className="member-reg-meta">
+                                                        {item.event?.event_date}
+                                                        {item.event?.event_time ? ` · ${item.event.event_time}` : ''}
+                                                        {item.event?.venue ? ` · ${item.event.venue}` : ''}
+                                                    </p>
+                                                    <div className="member-reg-footer">
+                                                        <span className="member-reg-status">
+                                                            {item.event?.display_state || 'Registered'}
+                                                        </span>
+                                                        <span className="member-reg-date">
+                                                            Registered {new Date(item.registeredAt).toLocaleDateString()}
+                                                        </span>
+                                                    </div>
+                                                </article>
+                                            ))}
+                                        </div>
+                                        {regPagination.totalPages > 1 && (
+                                            <PaginationBar
+                                                pagination={regPagination}
+                                                loading={regLoading}
+                                                showLimitSelector={false}
+                                                onPageChange={(nextPage) => {
+                                                    setRegPage(nextPage);
+                                                    loadMyRegistrations(nextPage);
+                                                }}
+                                            />
+                                        )}
+                                    </>
+                                )}
                             </section>
                         </>
                     ) : null}

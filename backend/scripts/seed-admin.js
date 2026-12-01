@@ -2,7 +2,6 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import readline from "node:readline/promises";
 import { stdin, stdout } from "node:process";
-import { createInterface } from "node:readline";
 import pool from "../src/config/db.js";
 
 const rl = readline.createInterface({ input: stdin, output: stdout });
