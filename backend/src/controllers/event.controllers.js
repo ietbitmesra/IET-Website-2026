@@ -107,7 +107,7 @@ export function buildRegistrationsCsv(registrations, { includeEventColumns = fal
             data.roll_no || '',
             snapshotBranch,
             snapshotBranch ? formatMemberBranchLabel(snapshotBranch) : '',
-            reg.member_id ? 'Member Account' : 'Guest',
+            (reg.user_id || reg.member_id) ? 'Member Account' : 'Guest',
             data.hacker_rank_id || profile?.hackerRankId || '',
             data.leetcode_id || profile?.leetcodeId || '',
             data.codeforces_id || data.cf_handle || profile?.codeforcesId || '',
@@ -323,7 +323,7 @@ export async function getAllEventRegistrations(req, res, next) {
         const rows = Array.isArray(repoResult) ? repoResult.slice(offset, offset + limit) : repoResult.rows;
         const total = Array.isArray(repoResult) ? repoResult.length : repoResult.total;
         const memberCount = Array.isArray(repoResult)
-            ? repoResult.filter((r) => Boolean(r.member_id)).length
+            ? repoResult.filter((r) => Boolean(r.user_id || r.member_id)).length
             : repoResult.memberCount;
         const eventCount = Array.isArray(repoResult)
             ? new Set(repoResult.map((r) => String(r.event_id))).size
@@ -389,6 +389,12 @@ export async function exportAllRegistrationsCsv(req, res, next) {
     }
 }
 
+function resolveAdminActorId(req) {
+    if (req.admin?.id) return req.admin.id;
+    if (req.session?.role === 'admin' && req.session?.userId) return req.session.userId;
+    return null;
+}
+
 export async function createEvent(req, res, next) {
     try {
         const validation = validateCreateEventInput(req.body);
@@ -401,7 +407,7 @@ export async function createEvent(req, res, next) {
 
         const payload = validation.data;
         const finalSlug = await resolveUniqueSlug(payload.slug || payload.title);
-        const adminId = req.admin?.id || req.session?.adminId || null;
+        const adminId = resolveAdminActorId(req);
 
         let newEvent;
         try {
@@ -464,7 +470,7 @@ export async function updateEvent(req, res, next) {
             patch.slug = await resolveUniqueSlug(patch.slug || patch.title || event.title, event.id);
         }
 
-        const adminId = req.admin?.id || req.session?.adminId || null;
+        const adminId = resolveAdminActorId(req);
         const updated = await updateEventRecord(event.id, patch, adminId);
 
         return res.status(200).json({
@@ -516,7 +522,7 @@ export async function toggleEventPublish(req, res, next) {
             nextStatus = 'draft';
         }
 
-        const adminId = req.admin?.id || req.session?.adminId || null;
+        const adminId = resolveAdminActorId(req);
         const updated = await updateEventRecord(
             event.id,
             { is_published: toggle.value, status: nextStatus },
@@ -559,7 +565,7 @@ export async function toggleEventRegistration(req, res, next) {
             });
         }
 
-        const adminId = req.admin?.id || req.session?.adminId || null;
+        const adminId = resolveAdminActorId(req);
         const updated = await updateEventRecord(
             event.id,
             { registration_enabled: toggle.value },
@@ -588,7 +594,7 @@ export async function archiveEvent(req, res, next) {
             });
         }
 
-        const adminId = req.admin?.id || req.session?.adminId || null;
+        const adminId = resolveAdminActorId(req);
         const archived = await archiveEventRecord(numericId, adminId);
 
         if (!archived) {
@@ -618,7 +624,7 @@ export async function restoreEvent(req, res, next) {
             });
         }
 
-        const adminId = req.admin?.id || req.session?.adminId || null;
+        const adminId = resolveAdminActorId(req);
         const restored = await restoreEventRecord(numericId, adminId);
 
         if (!restored) {
@@ -651,7 +657,7 @@ export async function deleteEvent(req, res, next) {
         const permanent = req.query.permanent === 'true';
         const force = req.query.force === 'true';
         if (!permanent) {
-            const adminId = req.admin?.id || req.session?.adminId || null;
+            const adminId = resolveAdminActorId(req);
             const archived = await archiveEventRecord(numericId, adminId);
             if (!archived) {
                 return res.status(404).json({

@@ -1,12 +1,19 @@
-import bcrypt from "bcryptjs";
+import bcrypt from 'bcryptjs';
 import {
     findAdminByEmail,
     findActiveAdminById,
-} from "../repositories/admin.repository.js";
+} from '../repositories/admin.repository.js';
+
 export async function authenticateAdmin(email, password) {
     const admin = await findAdminByEmail(email);
 
-    if (!admin || !admin.is_active) {
+    if (
+        !admin
+        || !admin.is_active
+        || admin.role !== 'admin'
+        || typeof admin.password_hash !== 'string'
+        || !admin.password_hash
+    ) {
         return null;
     }
 
@@ -18,29 +25,32 @@ export async function authenticateAdmin(email, password) {
     if (!passwordMatches) {
         return null;
     }
+
     return {
         id: admin.id,
         name: admin.name,
-        email: admin.college_email,
-        role: admin.role,
+        email: admin.email || admin.college_email,
+        role: 'admin',
+        accountType: 'admin',
     };
 }
 
-export async function getAuthenticatedAdmin(adminId) {
-    if (!adminId) {
+export async function getAuthenticatedAdmin(userId) {
+    if (!userId) {
         return null;
     }
 
-    const admin = await findActiveAdminById(adminId);
+    const admin = await findActiveAdminById(userId);
 
-    if (!admin) {
+    if (!admin || !admin.is_active || admin.role !== 'admin') {
         return null;
     }
 
     return {
         id: admin.id,
         name: admin.name,
-        email: admin.college_email,
-        role: admin.role,
+        email: admin.email || admin.college_email,
+        role: 'admin',
+        accountType: 'admin',
     };
 }

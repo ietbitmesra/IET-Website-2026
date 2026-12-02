@@ -53,11 +53,11 @@ async function main() {
         );
     }
     const existing = await pool.query(
-        "SELECT 1 FROM public.admins WHERE college_email = $1",
+        "SELECT id, role FROM public.users WHERE LOWER(email) = LOWER($1)",
         [email]
     );
     if (existing.rowCount > 0) {
-        console.log("This email already exists. No changes made.");
+        console.log(`This email already exists (role=${existing.rows[0].role}). No changes made.`);
         return;
     }
     const password = await readHiddenPassword("Admin password (hidden): ");
@@ -66,11 +66,11 @@ async function main() {
     }
     const passwordHash = await bcrypt.hash(password, 12);
     const result = await pool.query(
-        `INSERT INTO public.admins
-       (name, college_email, password_hash, role, is_active)
+        `INSERT INTO public.users
+       (name, email, password_hash, role, is_active)
      VALUES ($1, $2, $3, 'admin', TRUE)
-     ON CONFLICT (college_email) DO NOTHING
-     RETURNING id, name, college_email, role, is_active`,
+     ON CONFLICT (email) DO NOTHING
+     RETURNING id, name, email, role, is_active`,
         [name, email, passwordHash]
     );
     if (result.rowCount === 0) {

@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import crypto from 'node:crypto';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import app from '../src/app.js';
+import pool from '../src/config/db.js';
 import * as adminRepo from '../src/repositories/admin.repository.js';
+import * as userRepo from '../src/repositories/user.repository.js';
 
 describe('IET Authentication & Security API', () => {
     afterEach(() => {
@@ -293,20 +296,19 @@ describe('IET Authentication & Security API', () => {
             expect(res.body.message).toBe('Authentication required.');
         });
 
-        it('enforces role-based authorization (403 when role is not admin)', async () => {
+        it('blocks candidate login on /api/auth/login and enforces 403 for candidate sessions on admin routes', async () => {
             const rawPassword = 'CorrectSecret123!';
             const passwordHash = await bcrypt.hash(rawPassword, 10);
-            const mockNonAdmin = {
+            const mockCandidateUser = {
                 id: '99',
-                name: 'Standard Member',
-                college_email: 'btech10555.25@bitmesra.ac.in',
+                name: 'Standard Candidate',
+                email: 'btech10555.25@bitmesra.ac.in',
                 password_hash: passwordHash,
-                role: 'member',
+                role: 'candidate',
                 is_active: true,
             };
 
-            vi.spyOn(adminRepo, 'findAdminByEmail').mockResolvedValue(mockNonAdmin);
-            vi.spyOn(adminRepo, 'findActiveAdminById').mockResolvedValue(mockNonAdmin);
+            vi.spyOn(adminRepo, 'findAdminByEmail').mockResolvedValue(mockCandidateUser);
 
             const loginRes = await request(app)
                 .post('/api/auth/login')
@@ -315,15 +317,42 @@ describe('IET Authentication & Security API', () => {
                     password: rawPassword,
                 });
 
-            const cookie = loginRes.headers['set-cookie'];
+            expect(loginRes.status).toBe(401);
+            expect(loginRes.body.success).toBe(false);
+            expect(loginRes.headers['set-cookie']).toBeUndefined();
 
-            const res = await request(app)
-                .get('/api/admin/dashboard')
-                .set('Cookie', cookie);
+            // Even with a valid unified candidate session in public.sessions, admin routes return 403
+            const candidateSid = `test-cand-403-${Date.now()}`;
+            const sig = crypto
+                .createHmac('sha256', process.env.SESSION_SECRET)
+                .update(candidateSid)
+                .digest('base64')
+                .replace(/=+$/, '');
+            const candidateCookie = `iet.sid=${encodeURIComponent(`s:${candidateSid}.${sig}`)}`;
 
-            expect(res.status).toBe(403);
-            expect(res.body.success).toBe(false);
-            expect(res.body.message).toContain('Admin role required');
+            await pool.query(
+                `INSERT INTO public.sessions (sid, sess, expire)
+                 VALUES ($1, $2::json, $3)`,
+                [
+                    candidateSid,
+                    JSON.stringify({ cookie: { originalMaxAge: 3600000 }, userId: '99', role: 'candidate' }),
+                    new Date(Date.now() + 3600000),
+                ]
+            );
+
+            try {
+                vi.spyOn(userRepo, 'findActiveUserById').mockResolvedValue(mockCandidateUser);
+
+                const res = await request(app)
+                    .get('/api/admin/dashboard')
+                    .set('Cookie', candidateCookie);
+
+                expect(res.status).toBe(403);
+                expect(res.body.success).toBe(false);
+                expect(res.body.message).toContain('Admin role required');
+            } finally {
+                await pool.query('DELETE FROM public.sessions WHERE sid = $1', [candidateSid]).catch(() => {});
+            }
         });
     });
 });

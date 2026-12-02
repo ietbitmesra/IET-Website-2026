@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import Arrow from '../../components/Arrow';
@@ -17,11 +17,21 @@ function navigate(path) {
     window.scrollTo(0, 0);
 }
 
-function getQueryMessage() {
+function getQueryErrorMessage() {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('error') === 'registration_required') return 'No account was found. Register first with your HackerRank ID.';
-    if (params.get('error') === 'oauth_unavailable') return 'That sign-in provider is not configured yet.';
-    if (params.get('error') === 'oauth_failed') return 'Sign-in with that provider failed. Please try again.';
+    const errorCode = params.get('error');
+    if (errorCode === 'admin_email_forbidden') {
+        return 'This email belongs to an administrator account and cannot be used for candidate registration or OAuth sign-in. Sign in via the admin portal instead.';
+    }
+    if (errorCode === 'registration_required') {
+        return 'No account was found. Register first with your HackerRank ID.';
+    }
+    if (errorCode === 'oauth_unavailable') {
+        return 'That sign-in provider is not configured yet.';
+    }
+    if (errorCode === 'oauth_failed') {
+        return 'Sign-in with that provider failed. Please try again.';
+    }
     return '';
 }
 
@@ -48,21 +58,36 @@ export default function AccountPage() {
     const loading = Boolean(loadingProvider);
     const [checking, setChecking] = useState(true);
     const [member, setMember] = useState(null);
-    const [error, setError] = useState('');
-    const [notice] = useState(getQueryMessage);
+    const [adminUser, setAdminUser] = useState(null);
+    const [error, setError] = useState(getQueryErrorMessage);
+    const [invalidField, setInvalidField] = useState('');
     const [nextPath] = useState(getSafeNextPath);
+    const hackerRankRef = useRef(null);
+    const rollNumberRef = useRef(null);
+    const branchRef = useRef(null);
 
     useEffect(() => {
         let mounted = true;
-        apiRequest('/api/member/auth/me')
+        apiRequest('/api/auth/session')
             .then((data) => {
-                if (!mounted || !data.success) return;
-                window.dispatchEvent(new CustomEvent('iet-member-auth-change', { detail: data.member }));
-                if (nextPath) {
-                    navigate(nextPath);
+                if (!mounted) return;
+                if (data?.authenticated && data.role === 'candidate' && data.member) {
+                    setAdminUser(null);
+                    window.dispatchEvent(new CustomEvent('iet-member-auth-change', { detail: data.member }));
+                    if (nextPath) {
+                        navigate(nextPath);
+                        return;
+                    }
+                    setMember(data.member);
                     return;
                 }
-                setMember(data.member);
+                if (data?.authenticated && data.role === 'admin' && data.admin) {
+                    setMember(null);
+                    setAdminUser(data.admin);
+                    return;
+                }
+                setMember(null);
+                setAdminUser(null);
             })
             .catch(() => { })
             .finally(() => {
@@ -73,7 +98,17 @@ export default function AccountPage() {
             if (e?.detail === null) {
                 setMember(null);
             } else if (e?.detail) {
+                setAdminUser(null);
                 setMember(e.detail);
+            }
+        };
+
+        const handleAdminAuthChange = (e) => {
+            if (e?.detail === null) {
+                setAdminUser(null);
+            } else if (e?.detail && e.detail.role === 'admin') {
+                setMember(null);
+                setAdminUser(e.detail);
             }
         };
 
@@ -82,29 +117,38 @@ export default function AccountPage() {
         };
 
         window.addEventListener('iet-member-auth-change', handleMemberAuthChange);
+        window.addEventListener('iet-auth-change', handleAdminAuthChange);
         window.addEventListener('pageshow', handlePageShow);
         return () => {
             mounted = false;
             window.removeEventListener('iet-member-auth-change', handleMemberAuthChange);
+            window.removeEventListener('iet-auth-change', handleAdminAuthChange);
             window.removeEventListener('pageshow', handlePageShow);
         };
     }, [nextPath]);
 
     async function beginOAuth(provider) {
         setError('');
+        setInvalidField('');
         const normalizedRoll = normalizeRollNumber(rollNumber);
         const normalizedBranch = normalizeBranchCode(branch);
         if (mode === 'register') {
             if (!hackerRankId.trim()) {
                 setError('Enter your HackerRank ID before registering.');
+                setInvalidField('hackerRankId');
+                hackerRankRef.current?.focus();
                 return;
             }
             if (!isValidRollNumber(normalizedRoll)) {
                 setError('Enter a valid Roll Number in the format BTECH/10XXX/2X (for example, BTECH/10555/25).');
+                setInvalidField('rollNumber');
+                rollNumberRef.current?.focus();
                 return;
             }
             if (!isValidBranchCode(normalizedBranch)) {
                 setError('Enter your branch before registering.');
+                setInvalidField('branch');
+                branchRef.current?.focus();
                 return;
             }
         }
@@ -149,6 +193,16 @@ export default function AccountPage() {
 
                     {checking ? (
                         <div className="member-auth-card member-auth-status" role="status">Checking your registration…</div>
+                    ) : adminUser ? (
+                        <div className="member-auth-card member-auth-status" role="status">
+                            <p>
+                                You are signed in as administrator <strong>{adminUser.name || adminUser.email}</strong>.
+                                Candidate registration and OAuth sign-in are disabled for administrator accounts.
+                            </p>
+                            <button className="login-submit-btn" type="button" onClick={() => navigate('/login')}>
+                                Go to Admin Dashboard <Arrow />
+                            </button>
+                        </div>
                     ) : member ? (
                         <div className="member-auth-card member-auth-status">
                             <p>You are signed in as <strong>{member.name}</strong>.</p>
@@ -164,7 +218,7 @@ export default function AccountPage() {
                                     role="tab"
                                     aria-selected={mode === 'register'}
                                     className={mode === 'register' ? 'active' : ''}
-                                    onClick={() => { setMode('register'); setError(''); }}
+                                    onClick={() => { setMode('register'); setError(''); setInvalidField(''); }}
                                 >
                                     Register
                                 </button>
@@ -173,14 +227,13 @@ export default function AccountPage() {
                                     role="tab"
                                     aria-selected={mode === 'login'}
                                     className={mode === 'login' ? 'active' : ''}
-                                    onClick={() => { setMode('login'); setError(''); }}
+                                    onClick={() => { setMode('login'); setError(''); setInvalidField(''); }}
                                 >
                                     Sign in
                                 </button>
                             </div>
 
-                            {error && <div className="login-alert error" role="alert">{error}</div>}
-                            {notice && <div className="login-alert success" role="status">{notice}</div>}
+                            {error && <div id="account-form-error" className="login-alert error" role="alert">{error}</div>}
 
                             {mode === 'register' && (
                                 <>
@@ -188,13 +241,19 @@ export default function AccountPage() {
                                         <label className="form-label" htmlFor="hacker-rank-id">HackerRank ID <span aria-hidden="true">*</span></label>
                                         <div className="input-wrapper">
                                             <input
+                                                ref={hackerRankRef}
                                                 id="hacker-rank-id"
                                                 className="login-input member-input"
                                                 type="text"
                                                 autoComplete="username"
                                                 maxLength="100"
                                                 value={hackerRankId}
-                                                onChange={(event) => setHackerRankId(event.target.value)}
+                                                aria-invalid={invalidField === 'hackerRankId' ? 'true' : 'false'}
+                                                aria-describedby={invalidField === 'hackerRankId' ? 'account-form-error' : undefined}
+                                                onChange={(event) => {
+                                                    setHackerRankId(event.target.value);
+                                                    if (invalidField === 'hackerRankId') setInvalidField('');
+                                                }}
                                                 required
                                                 disabled={loading}
                                             />
@@ -206,13 +265,19 @@ export default function AccountPage() {
                                         <label className="form-label" htmlFor="register-roll-number">Roll Number <span aria-hidden="true">*</span></label>
                                         <div className="input-wrapper">
                                             <input
+                                                ref={rollNumberRef}
                                                 id="register-roll-number"
                                                 className="login-input member-input"
                                                 type="text"
                                                 maxLength="20"
                                                 placeholder="BTECH/10XXX/2X"
                                                 value={rollNumber}
-                                                onChange={(event) => setRollNumber(event.target.value)}
+                                                aria-invalid={invalidField === 'rollNumber' ? 'true' : 'false'}
+                                                aria-describedby={invalidField === 'rollNumber' ? 'account-form-error' : undefined}
+                                                onChange={(event) => {
+                                                    setRollNumber(event.target.value);
+                                                    if (invalidField === 'rollNumber') setInvalidField('');
+                                                }}
                                                 required
                                                 disabled={loading}
                                             />
@@ -224,13 +289,19 @@ export default function AccountPage() {
                                         <label className="form-label" htmlFor="register-branch">Branch <span aria-hidden="true">*</span></label>
                                         <div className="input-wrapper">
                                             <input
+                                                ref={branchRef}
                                                 id="register-branch"
                                                 className="login-input member-input"
                                                 type="text"
                                                 maxLength="100"
                                                 placeholder="e.g., CSE, ECE, Chemical Engineering"
                                                 value={branch}
-                                                onChange={(event) => setBranch(event.target.value)}
+                                                aria-invalid={invalidField === 'branch' ? 'true' : 'false'}
+                                                aria-describedby={invalidField === 'branch' ? 'account-form-error' : undefined}
+                                                onChange={(event) => {
+                                                    setBranch(event.target.value);
+                                                    if (invalidField === 'branch') setInvalidField('');
+                                                }}
                                                 required
                                                 disabled={loading}
                                             />

@@ -21,18 +21,23 @@ async function seedDummyAdmin() {
     ];
 
     for (const user of dummyUsers) {
+        const normalizedEmail = user.email.trim().toLowerCase();
         const passwordHash = await bcrypt.hash(user.password, 12);
         const result = await pool.query(
-            `INSERT INTO public.admins (name, college_email, password_hash, role, is_active)
+            `INSERT INTO public.users (name, email, password_hash, role, is_active)
              VALUES ($1, $2, $3, 'admin', TRUE)
-             ON CONFLICT (college_email) DO UPDATE
+             ON CONFLICT (email) DO UPDATE
              SET password_hash = EXCLUDED.password_hash,
                  is_active = TRUE,
                  name = EXCLUDED.name
-             RETURNING id, name, college_email, role, is_active`,
-            [user.name, user.email, passwordHash]
+             WHERE public.users.role = 'admin'
+             RETURNING id, name, email, role, is_active`,
+            [user.name, normalizedEmail, passwordHash]
         );
-        console.log(`Seeded admin [${user.email}] with password: ${user.password}`);
+        if (result.rowCount === 0) {
+            throw new Error(`Refused to overwrite non-admin user with email ${normalizedEmail}`);
+        }
+        console.log(`Seeded admin [${normalizedEmail}] with password: ${user.password}`);
     }
 }
 
