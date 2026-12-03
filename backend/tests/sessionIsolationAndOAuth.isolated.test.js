@@ -94,8 +94,8 @@ describe.skipIf(!isIsolatedLocal)('Isolated Unified Users, Sessions, OAuth & Rol
         const bcrypt = (await import('bcryptjs')).default;
         const passHash = await bcrypt.hash(adminPassword, 10);
         await adminPool.query(
-            `INSERT INTO public.users (name, email, password_hash, role, is_active)
-             VALUES ('Isolation Admin', $1, $2, 'admin', TRUE)
+            `INSERT INTO public.users (name, email, password_hash, role, is_active, admin_level)
+             VALUES ('Isolation Admin', $1, $2, 'admin', TRUE, 1)
              ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, is_active = TRUE`,
             [adminEmail, passHash]
         );
@@ -109,9 +109,7 @@ describe.skipIf(!isIsolatedLocal)('Isolated Unified Users, Sessions, OAuth & Rol
             .post('/api/member/auth/oauth/google/register')
             .set('Origin', 'http://localhost:5173')
             .send({
-                hackerRankId: 'iso_hr_user',
-                rollNumber: 'btech/10555/25',
-                branch: 'CSE',
+                next: '/events/recruitment-drive',
                 role: 'admin',
             });
 
@@ -142,7 +140,7 @@ describe.skipIf(!isIsolatedLocal)('Isolated Unified Users, Sessions, OAuth & Rol
         // 3. Complete OAuth callback and confirm session regeneration & unified DB writes
         const callbackRes = await regAgent.get(`/api/member/auth/oauth/google/callback?code=test-code-1&state=${encodeURIComponent(stateParam)}`);
         expect(callbackRes.status).toBe(302);
-        expect(callbackRes.headers.location).toBe('http://localhost:5173/profile');
+        expect(callbackRes.headers.location).toBe('http://localhost:5173/profile?next=%2Fevents%2Frecruitment-drive');
 
         const postCallbackCookies = callbackRes.headers['set-cookie'] || [];
         const postSid = extractRawSid(postCallbackCookies, 'iet.sid');
@@ -169,8 +167,8 @@ describe.skipIf(!isIsolatedLocal)('Isolated Unified Users, Sessions, OAuth & Rol
             email: memberEmail,
             password_hash: null,
             role: 'candidate',
-            roll_number: 'BTECH/10555/25',
-            branch: 'CSE',
+            roll_number: null,
+            branch: null,
             provider: 'google',
         });
 
@@ -191,8 +189,8 @@ describe.skipIf(!isIsolatedLocal)('Isolated Unified Users, Sessions, OAuth & Rol
         expect(meAfterRefresh.status).toBe(200);
         expect(meAfterRefresh.body.member).toMatchObject({
             email: memberEmail,
-            rollNumber: 'BTECH/10555/25',
-            branch: 'CSE',
+            rollNumber: null,
+            branch: null,
             role: 'candidate',
             accountType: 'candidate',
         });

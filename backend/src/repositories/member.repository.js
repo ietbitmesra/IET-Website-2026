@@ -224,12 +224,7 @@ export async function findOrCreateOAuthCandidate(provider, identity, pending) {
 
         let targetUserId = emailUser?.id || null;
         if (!targetUserId) {
-            if (
-                pending?.flow !== 'register'
-                || !pending.hackerRankId
-                || !pending.rollNumber
-                || !pending.branch
-            ) {
+            if (pending?.flow !== 'register') {
                 throw createAuthFlowError('REGISTRATION_REQUIRED', 'Registration is required before signing in.');
             }
 

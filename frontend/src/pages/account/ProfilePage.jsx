@@ -4,6 +4,8 @@ import Footer from '../../components/Footer';
 import PaginationBar from '../../components/PaginationBar';
 import { apiRequest } from '../../lib/api';
 import {
+    getEventReturnPath,
+    hasRecruitmentProfile,
     isValidBranchCode,
     isValidRollNumber,
     normalizeBranchCode,
@@ -33,6 +35,7 @@ function candidateFields(member) {
 }
 
 export default function ProfilePage() {
+    const [nextPath] = useState(getEventReturnPath);
     const [menuOpen, setMenuOpen] = useState(false);
     const [member, setMember] = useState(null);
     const [candidate, setCandidate] = useState(candidateFields({}));
@@ -91,13 +94,13 @@ export default function ProfilePage() {
                 loadMyRegistrations();
             })
             .catch(() => {
-                if (mounted) navigate('/account');
+                if (mounted) navigate(nextPath ? `/account?next=${encodeURIComponent(nextPath)}` : '/account');
             })
             .finally(() => {
                 if (mounted) setLoading(false);
             });
         return () => { mounted = false; };
-    }, [loadMyRegistrations]);
+    }, [loadMyRegistrations, nextPath]);
 
     function updateCandidate(field, value) {
         setCandidate((current) => ({ ...current, [field]: value }));
@@ -152,6 +155,10 @@ export default function ProfilePage() {
             setMember(data.member);
             setCandidate(candidateFields(data.member));
             window.dispatchEvent(new CustomEvent('iet-member-auth-change', { detail: data.member }));
+            if (nextPath && hasRecruitmentProfile(data.member)) {
+                navigate(nextPath);
+                return;
+            }
             setNotice('Your candidate profile has been saved.');
         } catch (requestError) {
             setError(requestError.message);
@@ -269,6 +276,7 @@ export default function ProfilePage() {
 
                                 <form className="member-profile-form" onSubmit={saveCandidateProfile}>
                                     <h2>Candidate details</h2>
+                                    {nextPath && <p>Save your profile to continue to the event.</p>}
                                     <label className="form-label" htmlFor="profile-name">Full name</label>
                                     <input id="profile-name" className="member-profile-input" value={candidate.name} onChange={(event) => updateCandidate('name', event.target.value)} maxLength="150" required />
 
@@ -276,7 +284,7 @@ export default function ProfilePage() {
                                     <input id="profile-hacker-rank" className="member-profile-input" value={candidate.hackerRankId} onChange={(event) => updateCandidate('hackerRankId', event.target.value)} maxLength="100" required />
                                     <small>Required for recruitment registration.</small>
 
-                                    <label className="form-label" htmlFor="profile-roll-number">Roll Number {member?.rollNumber ? <span aria-hidden="true">*</span> : null}</label>
+                                    <label className="form-label" htmlFor="profile-roll-number">Roll Number {(nextPath || member?.rollNumber) ? <span aria-hidden="true">*</span> : null}</label>
                                     <input
                                         id="profile-roll-number"
                                         className="member-profile-input"
@@ -284,11 +292,11 @@ export default function ProfilePage() {
                                         onChange={(event) => updateCandidate('rollNumber', event.target.value)}
                                         placeholder="BTECH/10555/25"
                                         maxLength="20"
-                                        required={Boolean(member?.rollNumber)}
+                                        required={Boolean(nextPath || member?.rollNumber)}
                                     />
                                     <small>Format: BTECH/10XXX/2X (for example, BTECH/10555/25).</small>
 
-                                    <label className="form-label" htmlFor="profile-branch">Branch {member?.branch ? <span aria-hidden="true">*</span> : null}</label>
+                                    <label className="form-label" htmlFor="profile-branch">Branch {(nextPath || member?.branch) ? <span aria-hidden="true">*</span> : null}</label>
                                     <input
                                         id="profile-branch"
                                         className="member-profile-input"
@@ -297,7 +305,7 @@ export default function ProfilePage() {
                                         placeholder="e.g., CSE, ECE, Chemical Engineering"
                                         value={candidate.branch}
                                         onChange={(event) => updateCandidate('branch', event.target.value)}
-                                        required={Boolean(member?.branch)}
+                                        required={Boolean(nextPath || member?.branch)}
                                     />
 
                                     <label className="form-label" htmlFor="profile-leetcode">LeetCode ID</label>
@@ -326,7 +334,7 @@ export default function ProfilePage() {
                                     </fieldset>
 
                                     <button className="member-secondary-button" type="submit" disabled={saving}>
-                                        {saving ? 'Saving…' : 'Save candidate profile'}
+                                        {saving ? 'Saving…' : nextPath ? 'Save and continue' : 'Save profile'}
                                     </button>
                                 </form>
                             </section>

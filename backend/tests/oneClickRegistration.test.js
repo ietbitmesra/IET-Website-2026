@@ -33,12 +33,13 @@ describe('One-Click Event Registration for Authenticated Candidates (Unified Use
     let eventOpenA = null;
     let eventOpenB = null;
     let eventClosed = null;
+    let recruitment = null;
 
     beforeAll(async () => {
         const passwordHash = await bcrypt.hash(adminPassword, 8);
         const adminRes = await pool.query(
-            `INSERT INTO public.users (name, email, password_hash, role, is_active)
-             VALUES ($1, $2, $3, 'admin', TRUE)
+            `INSERT INTO public.users (name, email, password_hash, role, is_active, admin_level)
+             VALUES ($1, $2, $3, 'admin', TRUE, 1)
              RETURNING id`,
             ['OneClick Test Admin', adminEmail, passwordHash]
         );
@@ -175,7 +176,7 @@ describe('One-Click Event Registration for Authenticated Candidates (Unified Use
                 .query('DELETE FROM public.sessions WHERE sid = ANY($1::varchar[])', [createdSessionIds])
                 .catch(() => {});
         }
-        const eventIds = [eventOpenA?.id, eventOpenB?.id, eventClosed?.id].filter(Boolean);
+        const eventIds = [eventOpenA?.id, eventOpenB?.id, eventClosed?.id, recruitment?.id].filter(Boolean);
         if (eventIds.length > 0) {
             await pool
                 .query('DELETE FROM public.events WHERE id = ANY($1::bigint[])', [eventIds])
@@ -297,6 +298,47 @@ describe('One-Click Event Registration for Authenticated Candidates (Unified Use
             branchLabel: 'Chemical Engineering',
         });
         expect(recorded.data.registration_source).toBeUndefined();
+    }, 25000);
+
+    it('requires a saved profile for recruitment and rejects the guest registration route', async () => {
+        const created = await adminAgent.post('/api/events/admin').send({
+            title: 'Test Recruitment Drive',
+            slug: `recruitment-${suffix}`,
+            description: 'Profile-backed recruitment registration.',
+            event_type: 'Recruitment',
+            event_date: '30 DEC 2026',
+            status: 'published',
+            is_published: true,
+            registration_enabled: true,
+        });
+        expect(created.status).toBe(201);
+        recruitment = created.body.event;
+
+        const guest = await request(app).post(`/api/events/register/${recruitment.slug}`).send({
+            data: { name: 'Bob Historical', email: memberTwo.email, roll_no: 'BTECH/10421/24' },
+        });
+        expect(guest.status).toBe(403);
+
+        const memberRoute = `/api/member/events/${recruitment.slug}/register`;
+        const incomplete = await request(app).post(memberRoute)
+            .set('Cookie', memberTwoCookie).set('Origin', origin)
+            .send({ roll_no: 'BTECH/10421/24', branch: 'IT' });
+        expect(incomplete.status).toBe(422);
+
+        const saved = await request(app).put('/api/member/profile')
+            .set('Cookie', memberTwoCookie).set('Origin', origin)
+            .send({
+                name: 'Bob Historical',
+                hackerRankId: 'bob_hr',
+                rollNumber: 'BTECH/10421/24',
+                branch: 'IT',
+                domains: ['Design'],
+            });
+        expect(saved.status).toBe(200);
+        const registered = await request(app).post(memberRoute)
+            .set('Cookie', memberTwoCookie).set('Origin', origin);
+        expect(registered.status).toBe(201);
+        expect(registered.body.registration.user_id).toBe(memberTwo.id);
     }, 25000);
 
     it('updates candidate profile Roll Number & Branch in Supabase without mutating prior registration snapshots, and supports All Registrations & CSV export', async () => {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiRequest } from '../../../lib/api';
 import { navigateTo } from '../../../lib/navigation';
+import AdminAccountForm from './AdminAccountForm';
 import AdminEventModal from './AdminEventModal';
 import AdminArchiveConfirmModal from './AdminArchiveConfirmModal';
 
@@ -34,6 +35,7 @@ function stateBadgeClass(displayState) {
 }
 
 export default function AdminDashboard({ admin }) {
+    const canManage = admin.adminLevel === 1;
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -182,18 +184,20 @@ export default function AdminDashboard({ admin }) {
                         Welcome, <em>{admin?.name?.split(' ')[0] || 'Admin'}</em>
                     </h1>
                     <p className="admin-subtext">
-                        Logged in as <code>{admin?.email}</code>. Manage events, publishing visibility, and registrations.
+                        Logged in as <code>{admin.email}</code> · L{admin.adminLevel}{canManage ? '' : ' · Read-only'}
                     </p>
                 </div>
 
                 <div className="admin-header-actions">
-                    <button
-                        type="button"
-                        className="btn-create-event"
-                        onClick={() => setModalState({ open: true, event: null })}
-                    >
-                        <span className="btn-icon">+</span> Add Event
-                    </button>
+                    {canManage && (
+                        <button
+                            type="button"
+                            className="btn-create-event"
+                            onClick={() => setModalState({ open: true, event: null })}
+                        >
+                            <span className="btn-icon">+</span> Add Event
+                        </button>
+                    )}
                     <button
                         type="button"
                         className="btn-view-site"
@@ -210,6 +214,8 @@ export default function AdminDashboard({ admin }) {
                     </button>
                 </div>
             </div>
+
+            {canManage && <AdminAccountForm />}
 
             {/* Metrics cards */}
             <div className="admin-metrics-grid">
@@ -298,10 +304,10 @@ export default function AdminDashboard({ admin }) {
                         </h4>
                         <p>
                             {events.length === 0
-                                ? 'Create your first event to manage publishing, registration windows, and attendees.'
+                                ? (canManage ? 'Create your first event to manage publishing and registrations.' : 'Events will appear here when an administrator adds them.')
                                 : 'Try switching state filters or toggling Show Archived.'}
                         </p>
-                        {events.length === 0 && (
+                        {canManage && events.length === 0 && (
                             <button
                                 type="button"
                                 className="btn-create-event"
@@ -410,55 +416,76 @@ export default function AdminDashboard({ admin }) {
                                         </div>
                                     </div>
 
-                                    <div className="admin-event-footer">
-                                        {!isArchived ? (
-                                            <>
-                                                <div className="event-controls-group">
-                                                    <button
-                                                        type="button"
-                                                        className={`action-btn toggle-btn ${ev.is_published ? 'is-on' : ''}`}
-                                                        onClick={() => handleTogglePublish(ev)}
-                                                        disabled={isBusy}
-                                                        title={ev.is_published ? 'Unpublish from public site' : 'Publish to public site'}
-                                                    >
-                                                        {ev.is_published ? 'Unpublish' : 'Publish'}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className={`action-btn toggle-btn ${ev.registration_enabled ? 'is-reg-on' : ''}`}
-                                                        onClick={() => handleToggleRegistration(ev)}
-                                                        disabled={isBusy}
-                                                        title={ev.registration_enabled ? 'Close event registration' : 'Open event registration'}
-                                                    >
-                                                        {ev.registration_enabled ? 'Disable Reg' : 'Enable Reg'}
-                                                    </button>
-                                                </div>
+                                    {canManage && (
+                                        <div className="admin-event-footer">
+                                            {!isArchived ? (
+                                                <>
+                                                    <div className="event-controls-group">
+                                                        <button
+                                                            type="button"
+                                                            className={`action-btn toggle-btn ${ev.is_published ? 'is-on' : ''}`}
+                                                            onClick={() => handleTogglePublish(ev)}
+                                                            disabled={isBusy}
+                                                            title={ev.is_published ? 'Unpublish from public site' : 'Publish to public site'}
+                                                        >
+                                                            {ev.is_published ? 'Unpublish' : 'Publish'}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className={`action-btn toggle-btn ${ev.registration_enabled ? 'is-reg-on' : ''}`}
+                                                            onClick={() => handleToggleRegistration(ev)}
+                                                            disabled={isBusy}
+                                                            title={ev.registration_enabled ? 'Close event registration' : 'Open event registration'}
+                                                        >
+                                                            {ev.registration_enabled ? 'Disable Reg' : 'Enable Reg'}
+                                                        </button>
+                                                    </div>
 
-                                                <div className="event-actions-group">
-                                                    <button
-                                                        type="button"
-                                                        className="action-btn view-btn"
-                                                        onClick={() => setModalState({ open: true, event: ev })}
-                                                        disabled={isBusy}
-                                                    >
-                                                        Edit
-                                                    </button>
-                                                    {ev.is_published && ev.status !== 'draft' && (
+                                                    <div className="event-actions-group">
                                                         <button
                                                             type="button"
                                                             className="action-btn view-btn"
-                                                            onClick={() => navigateTo(`/events/${ev.slug}`)}
+                                                            onClick={() => setModalState({ open: true, event: ev })}
+                                                            disabled={isBusy}
                                                         >
-                                                            View Page ↗
+                                                            Edit
                                                         </button>
-                                                    )}
+                                                        {ev.is_published && ev.status !== 'draft' && (
+                                                            <button
+                                                                type="button"
+                                                                className="action-btn view-btn"
+                                                                onClick={() => navigateTo(`/events/${ev.slug}`)}
+                                                            >
+                                                                View Page ↗
+                                                            </button>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            className="action-btn archive-btn"
+                                                            onClick={() => setArchiveTarget({ event: ev, mode: 'archive' })}
+                                                            disabled={isBusy}
+                                                        >
+                                                            Archive
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="action-btn delete-btn"
+                                                            onClick={() => setArchiveTarget({ event: ev, mode: 'delete' })}
+                                                            disabled={isBusy}
+                                                        >
+                                                            Delete
+                                                        </button>
+                                                    </div>
+                                                </>
+                                            ) : (
+                                                <div className="event-actions-group" style={{ marginLeft: 'auto' }}>
                                                     <button
                                                         type="button"
-                                                        className="action-btn archive-btn"
-                                                        onClick={() => setArchiveTarget({ event: ev, mode: 'archive' })}
+                                                        className="action-btn view-btn"
+                                                        onClick={() => handleRestoreEvent(ev)}
                                                         disabled={isBusy}
                                                     >
-                                                        Archive
+                                                        {isBusy ? 'Restoring...' : 'Restore as Draft'}
                                                     </button>
                                                     <button
                                                         type="button"
@@ -469,28 +496,9 @@ export default function AdminDashboard({ admin }) {
                                                         Delete
                                                     </button>
                                                 </div>
-                                            </>
-                                        ) : (
-                                            <div className="event-actions-group" style={{ marginLeft: 'auto' }}>
-                                                <button
-                                                    type="button"
-                                                    className="action-btn view-btn"
-                                                    onClick={() => handleRestoreEvent(ev)}
-                                                    disabled={isBusy}
-                                                >
-                                                    {isBusy ? 'Restoring...' : 'Restore as Draft'}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="action-btn delete-btn"
-                                                    onClick={() => setArchiveTarget({ event: ev, mode: 'delete' })}
-                                                    disabled={isBusy}
-                                                >
-                                                    Delete
-                                                </button>
-                                            </div>
-                                        )}
-                                    </div>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}

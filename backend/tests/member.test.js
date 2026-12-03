@@ -55,15 +55,15 @@ describe('Candidate profile validation', () => {
 });
 
 describe('Member OAuth endpoints', () => {
-    it('requires a valid HackerRank ID, Roll Number, and Branch before starting OAuth registration', async () => {
-        const missingHackerRank = await request(app)
+    it('allows account registration without profile details and validates legacy fields when provided', async () => {
+        const invalidHackerRank = await request(app)
             .post('/api/member/auth/oauth/google/register')
             .set('Origin', 'http://localhost:5173')
             .send({ hackerRankId: ' ', rollNumber: 'BTECH/10555/25', branch: 'CSE' });
 
-        expect(missingHackerRank.status).toBe(400);
-        expect(missingHackerRank.body.success).toBe(false);
-        expect(missingHackerRank.body.message).toMatch(/HackerRank ID/);
+        expect(invalidHackerRank.status).toBe(400);
+        expect(invalidHackerRank.body.success).toBe(false);
+        expect(invalidHackerRank.body.message).toMatch(/HackerRank ID/);
 
         const invalidRoll = await request(app)
             .post('/api/member/auth/oauth/google/register')
@@ -73,21 +73,21 @@ describe('Member OAuth endpoints', () => {
         expect(invalidRoll.status).toBe(400);
         expect(invalidRoll.body.message).toMatch(/BTECH\/10XXX\/2X/);
 
-        const missingBranch = await request(app)
+        const invalidBranch = await request(app)
             .post('/api/member/auth/oauth/google/register')
             .set('Origin', 'http://localhost:5173')
-            .send({ hackerRankId: 'ada_hr', rollNumber: 'BTECH/10555/25', branch: '   ' });
+            .send({ hackerRankId: 'ada_hr', rollNumber: 'BTECH/10555/25', branch: 'a'.repeat(101) });
 
-        expect(missingBranch.status).toBe(400);
-        expect(missingBranch.body.message).toMatch(/branch/i);
+        expect(invalidBranch.status).toBe(400);
+        expect(invalidBranch.body.message).toMatch(/branch/i);
 
-        const missingProviderConfig = await request(app)
+        const basicRegistration = await request(app)
             .post('/api/member/auth/oauth/google/register')
             .set('Origin', 'http://localhost:5173')
-            .send({ hackerRankId: 'ada_hr', rollNumber: ' btech/10555/25 ', branch: 'Mechanical Engineering' });
+            .send({ next: '/events/recruitment-drive' });
 
         // Validation passes even if local OAuth client credentials are absent (503) or configured (200)
-        expect([200, 503]).toContain(missingProviderConfig.status);
+        expect([200, 503]).toContain(basicRegistration.status);
     });
 
     it('keeps the member session separate and requires sign-in for profiles', async () => {

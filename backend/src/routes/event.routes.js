@@ -17,7 +17,7 @@ import {
     deleteEvent,
     registerForEvent,
 } from '../controllers/event.controllers.js';
-import { requireAdmin } from '../middleware/requireAdmin.js';
+import { requireAdmin, requireLevelOneAdmin } from '../middleware/requireAdmin.js';
 import { rejectUntrustedOrigin } from '../config/security.js';
 
 const router = Router();
@@ -42,15 +42,15 @@ router.post('/register/:slugOrId', rejectUntrustedOrigin, registrationSubmitLimi
 router.use('/admin', rejectUntrustedOrigin);
 router.get('/admin/all', requireAdmin, listAllEvents);
 router.get('/admin/registrations/all', requireAdmin, getAllEventRegistrations);
-router.get('/admin/registrations/export', requireAdmin, exportAllRegistrationsCsv);
+router.get('/admin/registrations/export', requireAdmin, requireLevelOneAdmin, exportAllRegistrationsCsv);
 router.get('/admin/:id/registrations', requireAdmin, getEventRegistrations);
-router.get('/admin/:id/registrations/export', requireAdmin, exportEventRegistrationsCsv);
-router.post('/admin', requireAdmin, createEvent);
-router.put('/admin/:id', requireAdmin, updateEvent);
-router.patch('/admin/:id/publish', requireAdmin, toggleEventPublish);
-router.patch('/admin/:id/registration', requireAdmin, toggleEventRegistration);
-router.patch('/admin/:id/archive', requireAdmin, archiveEvent);
-router.patch('/admin/:id/restore', requireAdmin, restoreEvent);
-router.delete('/admin/:id', requireAdmin, deleteEvent);
+router.get('/admin/:id/registrations/export', requireAdmin, requireLevelOneAdmin, exportEventRegistrationsCsv);
+router.post('/admin', requireAdmin, requireLevelOneAdmin, createEvent);
+router.put('/admin/:id', requireAdmin, requireLevelOneAdmin, updateEvent);
+router.patch('/admin/:id/publish', requireAdmin, requireLevelOneAdmin, toggleEventPublish);
+router.patch('/admin/:id/registration', requireAdmin, requireLevelOneAdmin, toggleEventRegistration);
+router.patch('/admin/:id/archive', requireAdmin, requireLevelOneAdmin, archiveEvent);
+router.patch('/admin/:id/restore', requireAdmin, requireLevelOneAdmin, restoreEvent);
+router.delete('/admin/:id', requireAdmin, requireLevelOneAdmin, deleteEvent);
 
 export default router;

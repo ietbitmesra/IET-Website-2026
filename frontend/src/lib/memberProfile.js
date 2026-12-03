@@ -41,3 +41,14 @@ export function formatBranchLabel(value) {
     if (!trimmed) return '';
     return BRANCH_LABEL_MAP.get(trimmed.toUpperCase()) || trimmed;
 }
+
+export function getEventReturnPath() {
+    const next = new URLSearchParams(window.location.search).get('next')?.trim() || '';
+    return /^\/events\/[a-zA-Z0-9_-]+$/.test(next) ? next : '';
+}
+
+export function hasRecruitmentProfile(member) {
+    return Boolean(member?.hackerRankId?.trim())
+        && isValidRollNumber(member.rollNumber)
+        && isValidBranchCode(member.branch);
+}

@@ -24,8 +24,8 @@ async function seedDummyAdmin() {
         const normalizedEmail = user.email.trim().toLowerCase();
         const passwordHash = await bcrypt.hash(user.password, 12);
         const result = await pool.query(
-            `INSERT INTO public.users (name, email, password_hash, role, is_active)
-             VALUES ($1, $2, $3, 'admin', TRUE)
+            `INSERT INTO public.users (name, email, password_hash, role, is_active, admin_level)
+             VALUES ($1, $2, $3, 'admin', TRUE, 1)
              ON CONFLICT (email) DO UPDATE
              SET password_hash = EXCLUDED.password_hash,
                  is_active = TRUE,

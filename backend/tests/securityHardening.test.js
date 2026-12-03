@@ -38,7 +38,8 @@ vi.mock('../src/config/db.js', () => {
     };
 });
 
-vi.mock('../src/middleware/requireAdmin.js', () => ({
+vi.mock('../src/middleware/requireAdmin.js', async (importOriginal) => ({
+    ...await importOriginal(),
     requireAdmin: (req, res, next) => {
         if (req.headers['x-test-unauth'] === '1') {
             return res.status(401).json({ success: false, message: 'Authentication required.' });
@@ -48,6 +49,7 @@ vi.mock('../src/middleware/requireAdmin.js', () => ({
             name: 'Audit Admin',
             email: 'admin@bitmesra.ac.in',
             role: 'admin',
+            adminLevel: 1,
         };
         return next();
     },

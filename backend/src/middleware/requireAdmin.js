@@ -53,9 +53,20 @@ export async function requireAdmin(req, res, next) {
             email: admin.email || admin.college_email,
             role: 'admin',
             accountType: 'admin',
+            adminLevel: admin.admin_level,
         };
         return next();
     } catch (error) {
         return next(error);
     }
+}
+
+export function requireLevelOneAdmin(req, res, next) {
+    if (req.admin?.adminLevel !== 1) {
+        return res.status(403).json({
+            success: false,
+            message: 'Level 1 administrator access is required.',
+        });
+    }
+    return next();
 }

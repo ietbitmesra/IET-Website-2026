@@ -12,6 +12,7 @@ describe('Event Management CRUD, States, Toggles & Capacity Concurrency', () => 
     const emptySlug = `crud-empty-event-${uniqueSuffix}`;
 
     let testAdminId = null;
+    const createdAdminIds = [];
     let baselineEventId = null;
     let baselineRegId = null;
     let existingEventIds = [];
@@ -28,8 +29,8 @@ describe('Event Management CRUD, States, Toggles & Capacity Concurrency', () => 
 
         const passwordHash = await bcrypt.hash(testAdminPassword, 8);
         const insertedAdmin = await pool.query(
-            `INSERT INTO public.users (name, email, password_hash, role, is_active)
-             VALUES ($1, $2, $3, 'admin', TRUE)
+            `INSERT INTO public.users (name, email, password_hash, role, is_active, admin_level)
+             VALUES ($1, $2, $3, 'admin', TRUE, 1)
              RETURNING id`,
             ['CRUD Test Admin', testAdminEmail, passwordHash]
         );
@@ -68,6 +69,9 @@ describe('Event Management CRUD, States, Toggles & Capacity Concurrency', () => 
         if (emptyEventId) {
             await pool.query('DELETE FROM public.events WHERE id = $1', [emptyEventId]);
         }
+        if (createdAdminIds.length) {
+            await pool.query('DELETE FROM public.users WHERE id = ANY($1::bigint[])', [createdAdminIds]);
+        }
         if (testAdminId) {
             await pool.query('DELETE FROM public.users WHERE id = $1', [testAdminId]);
         }
@@ -88,6 +92,58 @@ describe('Event Management CRUD, States, Toggles & Capacity Concurrency', () => 
             expect(res.body.success).toBe(false);
         }
     }, 20000);
+
+    it('allows L1 to create both admin levels and limits L2 to viewing data', async () => {
+        const origin = 'http://localhost:5173';
+        const newAdmin = {
+            name: 'New Admin',
+            email: `new.l2.${uniqueSuffix}.25@bitmesra.ac.in`,
+            password: 'NewAdminPassword123!',
+            adminLevel: 2,
+        };
+        const createdL2 = await adminAgent.post('/api/admin/accounts').set('Origin', origin).send(newAdmin);
+        expect(createdL2.status).toBe(201);
+        createdAdminIds.push(createdL2.body.admin.id);
+        expect(createdL2.body.admin).toMatchObject({ email: newAdmin.email, adminLevel: 2 });
+        expect(createdL2.body.admin).not.toHaveProperty('password_hash');
+
+        const l2 = request.agent(app);
+        try {
+            const login = await l2.post('/api/auth/login').send({ email: newAdmin.email, password: newAdmin.password });
+            expect(login.body.admin?.adminLevel).toBe(2);
+            expect((await l2.get('/api/events/admin/all')).status).toBe(200);
+            expect((await l2.get(`/api/events/admin/${baselineEventId}/registrations`)).status).toBe(200);
+            const denied = await Promise.all([
+                l2.post('/api/admin/accounts').set('Origin', origin).send({ ...newAdmin, adminLevel: 1 }),
+                l2.post('/api/events/admin'),
+                l2.put(`/api/events/admin/${baselineEventId}`),
+                l2.patch(`/api/events/admin/${baselineEventId}/publish`),
+                l2.patch(`/api/events/admin/${baselineEventId}/registration`),
+                l2.patch(`/api/events/admin/${baselineEventId}/archive`),
+                l2.patch(`/api/events/admin/${baselineEventId}/restore`),
+                l2.delete(`/api/events/admin/${baselineEventId}`),
+                l2.get('/api/events/admin/registrations/export'),
+            ]);
+            expect(denied.map((response) => response.status)).toEqual(Array(denied.length).fill(403));
+        } finally {
+            await l2.post('/api/auth/logout');
+        }
+
+        const createdL1 = await adminAgent.post('/api/admin/accounts').set('Origin', origin).send({
+            ...newAdmin,
+            email: `new.l1.${uniqueSuffix}.25@bitmesra.ac.in`,
+            adminLevel: 1,
+        });
+        expect(createdL1.status).toBe(201);
+        createdAdminIds.push(createdL1.body.admin.id);
+        expect(createdL1.body.admin.adminLevel).toBe(1);
+
+        const duplicate = await adminAgent.post('/api/admin/accounts').set('Origin', origin).send({
+            ...newAdmin,
+            adminLevel: 1,
+        });
+        expect(duplicate.status).toBe(409);
+    }, 25000);
 
     it('validates event payloads (required fields, safe URL, dates, capacity)', async () => {
         const missingTitle = await adminAgent.post('/api/events/admin').send({

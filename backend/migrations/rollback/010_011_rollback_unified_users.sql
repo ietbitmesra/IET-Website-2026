@@ -1,4 +1,5 @@
--- Collision-safe rollback for Migrations 010 & 011 (Unified Role-Based Authentication)
+-- Collision-safe rollback for unified authentication and admin levels (migrations 010 through 012).
+-- Legacy administrator accounts have no level field, so rolling back discards the assigned levels.
 -- Safe even after new admins, candidates, profiles, OAuth accounts, events,
 -- site_features updates, admin_activity_logs, or event_registrations were created
 -- in unified mode. Uses explicit ID mapping tables — never assumes ID equality.
@@ -240,7 +241,8 @@ DROP FUNCTION IF EXISTS public.enforce_candidate_role_ownership();
 DELETE FROM public.schema_migrations
 WHERE name IN (
     '010_create_unified_users_schema.sql',
-    '011_backfill_unified_users_and_archives.sql'
+    '011_backfill_unified_users_and_archives.sql',
+    '012_add_admin_levels.sql'
 );
 
 COMMIT;

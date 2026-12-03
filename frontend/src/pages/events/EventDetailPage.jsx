@@ -4,7 +4,7 @@ import Footer from '../../components/Footer';
 import Arrow from '../../components/Arrow';
 import { apiRequest } from '../../lib/api';
 import { navigateTo } from '../../lib/navigation';
-import { formatBranchLabel } from '../../lib/memberProfile';
+import { formatBranchLabel, hasRecruitmentProfile } from '../../lib/memberProfile';
 import './styles/event-detail.css';
 
 export default function EventDetailPage({ slug }) {
@@ -95,14 +95,23 @@ export default function EventDetailPage({ slug }) {
         };
     }, [slug, refreshMemberRegistrationStatus]);
 
+    const isRecruitment = event?.event_type?.toLowerCase() === 'recruitment';
+    const needsProfile = isRecruitment && member && !hasRecruitmentProfile(member);
+    const registrationLabel = isRecruitment ? 'Register for Recruitment' : 'Register for Event';
+    const returnQuery = `next=${encodeURIComponent(`/events/${event?.slug || slug}`)}`;
+
     const handleOneClickRegister = async () => {
         if (!member) {
-            const targetPath = `/events/${event?.slug || slug}`;
-            navigateTo(`/account?next=${encodeURIComponent(targetPath)}`);
+            navigateTo(`/account?${returnQuery}`);
             return;
         }
 
         if (existingRegistration || registrationSuccess) {
+            return;
+        }
+
+        if (needsProfile) {
+            navigateTo(`/profile?${returnQuery}`);
             return;
         }
 
@@ -138,8 +147,11 @@ export default function EventDetailPage({ slug }) {
             setFormError(err.message || 'Something went wrong while registering.');
             if (err.status === 401) {
                 setMember(null);
-                const targetPath = `/events/${event?.slug || slug}`;
-                navigateTo(`/account?next=${encodeURIComponent(targetPath)}`);
+                navigateTo(`/account?${returnQuery}`);
+                return;
+            }
+            if (err.status === 422 && isRecruitment) {
+                navigateTo(`/profile?${returnQuery}`);
                 return;
             }
             if (err.status === 409) {
@@ -280,7 +292,7 @@ export default function EventDetailPage({ slug }) {
                                         <span className="kicker">
                                             {availability.isOpen ? 'SECURE YOUR SEAT' : 'REGISTRATION STATUS'}
                                         </span>
-                                        <h3>Event Registration</h3>
+                                        <h3>{isRecruitment ? 'Recruitment Registration' : 'Event Registration'}</h3>
                                         <p>
                                             {availability.isOpen
                                                 ? 'Direct entry pass generated upon submission.'
@@ -365,7 +377,9 @@ export default function EventDetailPage({ slug }) {
                                                 )}
                                             </div>
                                             <p className="one-click-note">
-                                                Your saved profile details will be attached automatically with one click.
+                                                {needsProfile
+                                                    ? 'Save your HackerRank ID, roll number, and branch before registering.'
+                                                    : 'Your saved profile details will be attached to your registration.'}
                                             </p>
                                             <button
                                                 type="button"
@@ -380,7 +394,7 @@ export default function EventDetailPage({ slug }) {
                                                     </>
                                                 ) : (
                                                     <>
-                                                        <span>Register for Event</span>
+                                                        <span>{needsProfile ? 'Complete Profile' : registrationLabel}</span>
                                                         <Arrow />
                                                     </>
                                                 )}
@@ -396,7 +410,7 @@ export default function EventDetailPage({ slug }) {
                                                 className="event-register-submit-btn"
                                                 onClick={handleOneClickRegister}
                                             >
-                                                <span>Register for Event</span>
+                                                <span>{registrationLabel}</span>
                                                 <Arrow />
                                             </button>
                                         </div>

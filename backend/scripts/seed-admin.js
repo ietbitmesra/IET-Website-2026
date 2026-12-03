@@ -67,8 +67,8 @@ async function main() {
     const passwordHash = await bcrypt.hash(password, 12);
     const result = await pool.query(
         `INSERT INTO public.users
-       (name, email, password_hash, role, is_active)
-     VALUES ($1, $2, $3, 'admin', TRUE)
+       (name, email, password_hash, role, is_active, admin_level)
+     VALUES ($1, $2, $3, 'admin', TRUE, 1)
      ON CONFLICT (email) DO NOTHING
      RETURNING id, name, email, role, is_active`,
         [name, email, passwordHash]
