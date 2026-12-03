@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
+import crypto from 'node:crypto';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import app from '../src/app.js';
 import pool from '../src/config/db.js';
 import * as adminRepo from '../src/repositories/admin.repository.js';
+import * as userRepo from '../src/repositories/user.repository.js';
 import * as eventRepo from '../src/repositories/event.repository.js';
 
 describe('Admin Event Registration Retrieval API', () => {
@@ -66,38 +68,54 @@ describe('Admin Event Registration Retrieval API', () => {
         expect(allCsvRes.status).toBe(401);
     });
 
-    it('rejects non-admin roles with 403', async () => {
+    it('rejects non-admin roles with 403 and prevents candidate admin-login', async () => {
         const rawPassword = 'TestMemberPassword123!';
         const passwordHash = await bcrypt.hash(rawPassword, 8);
         const nonAdmin = {
             id: '9998',
-            name: 'Standard Member',
-            college_email: 'memberverify.25@bitmesra.ac.in',
+            name: 'Standard Candidate',
+            email: 'memberverify.25@bitmesra.ac.in',
             password_hash: passwordHash,
-            role: 'member',
+            role: 'candidate',
             is_active: true,
         };
 
         vi.spyOn(adminRepo, 'findAdminByEmail').mockResolvedValue(nonAdmin);
-        vi.spyOn(adminRepo, 'findActiveAdminById').mockResolvedValue(nonAdmin);
 
-        const nonAdminAgent = request.agent(app);
-        const loginRes = await nonAdminAgent.post('/api/auth/login').send({
-            email: nonAdmin.college_email,
+        const loginRes = await request(app).post('/api/auth/login').send({
+            email: nonAdmin.email,
             password: rawPassword,
         });
-        expect(loginRes.status).toBe(200);
+        expect(loginRes.status).toBe(401);
 
-        const res = await nonAdminAgent.get('/api/events/admin/3/registrations');
-        expect(res.status).toBe(403);
-        expect(res.body.success).toBe(false);
-        expect(res.body.message).toContain('Admin role required');
+        const candidateSid = `reg-cand-403-${Date.now()}`;
+        const sig = crypto
+            .createHmac('sha256', process.env.SESSION_SECRET)
+            .update(candidateSid)
+            .digest('base64')
+            .replace(/=+$/, '');
+        const candidateCookie = `iet.sid=${encodeURIComponent(`s:${candidateSid}.${sig}`)}`;
 
-        // Clean up temporary session row directly
-        const setCookie = loginRes.headers['set-cookie']?.[0] || '';
-        const sidMatch = setCookie.match(/connect\.sid=s%3A([^.]+)/);
-        if (sidMatch) {
-            await pool.query('DELETE FROM public.admin_sessions WHERE sid = $1', [decodeURIComponent(sidMatch[1])]);
+        await pool.query(
+            `INSERT INTO public.sessions (sid, sess, expire) VALUES ($1, $2::json, $3)`,
+            [
+                candidateSid,
+                JSON.stringify({ cookie: { originalMaxAge: 3600000 }, userId: nonAdmin.id, role: 'candidate' }),
+                new Date(Date.now() + 3600000),
+            ]
+        );
+
+        try {
+            vi.spyOn(userRepo, 'findActiveUserById').mockResolvedValue(nonAdmin);
+
+            const res = await request(app)
+                .get('/api/events/admin/3/registrations')
+                .set('Cookie', candidateCookie);
+            expect(res.status).toBe(403);
+            expect(res.body.success).toBe(false);
+            expect(res.body.message).toContain('Admin role required');
+        } finally {
+            await pool.query('DELETE FROM public.sessions WHERE sid = $1', [candidateSid]);
         }
     }, 20000);
 

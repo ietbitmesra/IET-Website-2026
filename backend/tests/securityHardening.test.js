@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
@@ -349,8 +350,8 @@ describe('Security hardening, validation bounds & pagination guards', () => {
         });
     });
 
-    describe('Express member session middleware isolation', () => {
-        it('routes /api/member requests exclusively to member_sessions and sets iet.member.sid cookie', async () => {
+    describe('Unified PostgreSQL session store & role enforcement', () => {
+        it('stores OAuth session state in unified public.sessions and issues iet.sid cookie', async () => {
             const res = await request(app)
                 .post('/api/member/auth/oauth/google/register')
                 .set('Origin', 'http://localhost:5173')
@@ -362,22 +363,134 @@ describe('Security hardening, validation bounds & pagination guards', () => {
 
             expect(res.status).toBe(200);
             const setCookies = res.headers['set-cookie'] || [];
-            expect(setCookies.some((c) => c.startsWith('iet.member.sid=') && c.includes('Path=/api/member'))).toBe(true);
+            expect(setCookies.some((c) => c.startsWith('iet.sid=') && c.includes('Path=/'))).toBe(true);
             expect(setCookies.some((c) => c.startsWith('connect.sid='))).toBe(false);
+            expect(setCookies.some((c) => c.startsWith('iet.member.sid='))).toBe(false);
 
             const executedSql = mockPoolQuery.mock.calls.map(([sql]) => String(sql)).join('\n');
-            expect(executedSql).toContain('member_sessions');
+            expect(executedSql).toContain('sessions');
             expect(executedSql).not.toContain('admin_sessions');
+            expect(executedSql).not.toContain('member_sessions');
         });
 
-        it('ignores admin connect.sid cookie on /api/member/auth/me without touching admin_sessions', async () => {
+        it('ignores legacy or invalid cookies without querying public.sessions', async () => {
+            const [memberMeRes, sessionRes] = await Promise.all([
+                request(app)
+                    .get('/api/member/auth/me')
+                    .set('Cookie', 'connect.sid=s%3Asomeadminsid.invalidsig; iet.member.sid=s%3Afake.bad'),
+                request(app)
+                    .get('/api/auth/session')
+                    .set('Cookie', 'connect.sid=s%3Afake.bad; iet.member.sid=s%3Afake2.bad2; iet.sid=s%3Atampered.sig'),
+            ]);
+
+            expect(memberMeRes.status).toBe(401);
+            expect(sessionRes.status).toBe(200);
+            expect(sessionRes.headers['cache-control']).toBe('no-store');
+            expect(sessionRes.body).toEqual({
+                success: true,
+                authenticated: false,
+                role: 'guest',
+                accountType: null,
+                admin: null,
+                member: null,
+            });
+            expect(mockPoolQuery).not.toHaveBeenCalled();
+        });
+
+        it('returns 403 when an authenticated admin accesses candidate-only endpoints', async () => {
+            const adminSid = 'unit-admin-sid';
+            const sig = crypto
+                .createHmac('sha256', process.env.SESSION_SECRET)
+                .update(adminSid)
+                .digest('base64')
+                .replace(/=+$/, '');
+            const adminCookie = `iet.sid=${encodeURIComponent(`s:${adminSid}.${sig}`)}`;
+
+            mockPoolQuery.mockImplementation(async (sql) => {
+                const text = String(sql);
+                if (text.includes('sessions')) {
+                    return { rows: [{ sess: { cookie: { originalMaxAge: 3600000 }, userId: 99, role: 'admin' } }] };
+                }
+                if (text.includes('FROM public.users')) {
+                    return {
+                        rows: [{
+                            id: 99,
+                            name: 'Unit Admin',
+                            email: 'unit.admin.25@bitmesra.ac.in',
+                            role: 'admin',
+                            is_active: true,
+                        }],
+                    };
+                }
+                return { rows: [] };
+            });
+
             const res = await request(app)
                 .get('/api/member/auth/me')
-                .set('Cookie', 'connect.sid=s%3Asomeadminsid.invalidsig');
+                .set('Cookie', adminCookie);
 
-            expect(res.status).toBe(401);
-            const executedSql = mockPoolQuery.mock.calls.map(([sql]) => String(sql)).join('\n');
-            expect(executedSql).not.toContain('admin_sessions');
+            expect(res.status).toBe(403);
+            expect(res.body.success).toBe(false);
+            expect(res.body.message).toBe('Access forbidden. Candidate account required.');
+        });
+
+        it('exposes candidate role on /api/auth/session and returns 403 in real requireAdmin for candidate sessions', async () => {
+            const candidateSid = 'unit-candidate-sid';
+            const sig = crypto
+                .createHmac('sha256', process.env.SESSION_SECRET)
+                .update(candidateSid)
+                .digest('base64')
+                .replace(/=+$/, '');
+            const candidateCookie = `iet.sid=${encodeURIComponent(`s:${candidateSid}.${sig}`)}`;
+
+            mockPoolQuery.mockImplementation(async (sql) => {
+                const text = String(sql);
+                if (text.includes('sessions')) {
+                    return { rows: [{ sess: { cookie: { originalMaxAge: 3600000 }, userId: 100, role: 'candidate' } }] };
+                }
+                if (text.includes('FROM public.users')) {
+                    return {
+                        rows: [{
+                            id: 100,
+                            name: 'Unit Candidate',
+                            email: 'unit.candidate@bitmesra.ac.in',
+                            role: 'candidate',
+                            is_active: true,
+                        }],
+                    };
+                }
+                return { rows: [] };
+            });
+
+            const sessionRes = await request(app)
+                .get('/api/auth/session')
+                .set('Cookie', candidateCookie);
+            expect(sessionRes.status).toBe(200);
+            expect(sessionRes.body.role).toBe('candidate');
+            expect(sessionRes.body.admin).toBeNull();
+
+            const { requireAdmin: realRequireAdmin } = await vi.importActual('../src/middleware/requireAdmin.js');
+            const fakeRes = {
+                statusCode: 200,
+                body: null,
+                status(code) {
+                    this.statusCode = code;
+                    return this;
+                },
+                json(payload) {
+                    this.body = payload;
+                    return this;
+                },
+            };
+            const nextFn = vi.fn();
+            await realRequireAdmin({ session: { userId: 100, role: 'candidate' } }, fakeRes, nextFn);
+
+            expect(nextFn).not.toHaveBeenCalled();
+            expect(fakeRes.statusCode).toBe(403);
+            expect(fakeRes.body).toEqual({
+                success: false,
+                message: 'Access forbidden. Admin role required.',
+            });
         });
     });
 });

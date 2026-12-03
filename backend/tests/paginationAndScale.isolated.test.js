@@ -42,9 +42,9 @@ describe.skipIf(!isIsolatedLocal)('Isolated Postgres 2,200+ Scale, Concurrency &
         const bcrypt = (await import('bcryptjs')).default;
         const passHash = await bcrypt.hash('AuditPass123!', 10);
         await adminPool.query(
-            `INSERT INTO public.admins (name, college_email, password_hash, role, is_active)
+            `INSERT INTO public.users (name, email, password_hash, role, is_active)
              VALUES ('Scale Auditor', 'scale.auditor.25@bitmesra.ac.in', $1, 'admin', TRUE)
-             ON CONFLICT (college_email) DO UPDATE SET password_hash = EXCLUDED.password_hash, is_active = TRUE`,
+             ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, is_active = TRUE`,
             [passHash]
         );
 

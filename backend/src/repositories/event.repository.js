@@ -238,21 +238,21 @@ export async function findEventBySlugOrId(identifier, { includeArchived = true }
 }
 
 function mapJoinedMemberProfile(row) {
-    if (!row.member_id || !row.m_id) return null;
+    if (!row.user_id || !row.u_id) return null;
     return {
-        id: row.m_id,
-        name: row.m_name,
-        email: row.m_email,
-        hackerRankId: row.m_hacker_rank_id || null,
-        rollNumber: row.m_roll_number || null,
-        branch: row.m_branch || null,
-        branchLabel: row.m_branch ? formatMemberBranchLabel(row.m_branch) : null,
-        leetcodeId: row.m_leetcode_id || null,
-        codeforcesId: row.m_codeforces_id || null,
-        githubProfileId: row.m_github_profile_id || null,
-        domains: Array.isArray(row.m_domains) ? row.m_domains : [],
-        createdAt: row.m_created_at || null,
-        updatedAt: row.m_updated_at || null,
+        id: row.u_id,
+        name: row.u_name,
+        email: row.u_email,
+        hackerRankId: row.cp_hacker_rank_id || null,
+        rollNumber: row.cp_roll_number || null,
+        branch: row.cp_branch || null,
+        branchLabel: row.cp_branch ? formatMemberBranchLabel(row.cp_branch) : null,
+        leetcodeId: row.cp_leetcode_id || null,
+        codeforcesId: row.cp_codeforces_id || null,
+        githubProfileId: row.cp_github_profile_id || null,
+        domains: Array.isArray(row.cp_domains) ? row.cp_domains : [],
+        createdAt: row.cp_created_at || null,
+        updatedAt: row.cp_updated_at || null,
     };
 }
 
@@ -272,19 +272,21 @@ function buildRegistrationSearchPredicate(search, params, { includeEventFields =
         OR COALESCE(r.data->>'roll_no', '') ILIKE ${p} ESCAPE '\\'
         OR COALESCE(r.data->>'branch', '') ILIKE ${p} ESCAPE '\\'
         OR COALESCE(r.data->>'hacker_rank_id', '') ILIKE ${p} ESCAPE '\\'
-        OR COALESCE(m.name, '') ILIKE ${p} ESCAPE '\\'
-        OR COALESCE(m.email, '') ILIKE ${p} ESCAPE '\\'
-        OR COALESCE(m.roll_number, '') ILIKE ${p} ESCAPE '\\'
-        OR COALESCE(m.branch, '') ILIKE ${p} ESCAPE '\\'
+        OR COALESCE(u.name, '') ILIKE ${p} ESCAPE '\\'
+        OR COALESCE(u.email, '') ILIKE ${p} ESCAPE '\\'
+        OR COALESCE(cp.roll_number, '') ILIKE ${p} ESCAPE '\\'
+        OR COALESCE(cp.branch, '') ILIKE ${p} ESCAPE '\\'
         ${eventClause}
     )`;
 }
 
 function mapRegistrationRow(row) {
+    const linkedUserId = row.user_id ?? null;
     return {
         id: row.id,
         event_id: row.event_id,
-        member_id: row.member_id,
+        user_id: linkedUserId,
+        member_id: linkedUserId,
         data: row.data,
         user_email: row.user_email,
         synced_to_sheet: row.synced_to_sheet,
@@ -296,23 +298,29 @@ function mapRegistrationRow(row) {
 const JOINED_MEMBER_COLUMNS = `
     r.id,
     r.event_id,
+    r.user_id,
     r.member_id,
     r.data,
     r.user_email,
     r.synced_to_sheet,
     r.created_at,
-    m.id AS m_id,
-    m.name AS m_name,
-    m.email AS m_email,
-    m.hacker_rank_id AS m_hacker_rank_id,
-    m.roll_number AS m_roll_number,
-    m.branch AS m_branch,
-    m.leetcode_id AS m_leetcode_id,
-    m.codeforces_id AS m_codeforces_id,
-    m.github_profile_id AS m_github_profile_id,
-    m.domains AS m_domains,
-    m.created_at AS m_created_at,
-    m.updated_at AS m_updated_at
+    u.id AS u_id,
+    u.name AS u_name,
+    u.email AS u_email,
+    cp.hacker_rank_id AS cp_hacker_rank_id,
+    cp.roll_number AS cp_roll_number,
+    cp.branch AS cp_branch,
+    cp.leetcode_id AS cp_leetcode_id,
+    cp.codeforces_id AS cp_codeforces_id,
+    cp.github_profile_id AS cp_github_profile_id,
+    COALESCE(cp.domains, ARRAY[]::TEXT[]) AS cp_domains,
+    COALESCE(cp.created_at, u.created_at) AS cp_created_at,
+    COALESCE(cp.updated_at, u.updated_at) AS cp_updated_at
+`;
+
+const JOIN_UNIFIED_CANDIDATE_TABLES = `
+    LEFT JOIN public.users u ON u.id = r.user_id AND u.role = 'candidate'
+    LEFT JOIN public.candidate_profiles cp ON cp.user_id = u.id
 `;
 
 export async function findRegistrationsByEventId(
@@ -329,7 +337,7 @@ export async function findRegistrationsByEventId(
         const query = `
             SELECT ${JOINED_MEMBER_COLUMNS}
             FROM public.event_registrations r
-            LEFT JOIN public.members m ON m.id = r.member_id
+            ${JOIN_UNIFIED_CANDIDATE_TABLES}
             ${whereClause}
             ORDER BY r.created_at DESC, r.id DESC
         `;
@@ -345,14 +353,14 @@ export async function findRegistrationsByEventId(
         pool.query(
             `SELECT COUNT(*)::int AS total
              FROM public.event_registrations r
-             LEFT JOIN public.members m ON m.id = r.member_id
+             ${JOIN_UNIFIED_CANDIDATE_TABLES}
              ${whereClause}`,
             params
         ),
         pool.query(
             `SELECT ${JOINED_MEMBER_COLUMNS}
              FROM public.event_registrations r
-             LEFT JOIN public.members m ON m.id = r.member_id
+             ${JOIN_UNIFIED_CANDIDATE_TABLES}
              ${whereClause}
              ORDER BY r.created_at DESC, r.id DESC
              LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
@@ -393,7 +401,7 @@ export async function findAllEventRegistrations({
     if (branch && typeof branch === 'string' && branch.trim()) {
         params.push(branch.trim().toLowerCase());
         conditions.push(
-            `(LOWER(COALESCE(r.data->>'branch', '')) = $${params.length} OR LOWER(COALESCE(m.branch, '')) = $${params.length})`
+            `(LOWER(COALESCE(r.data->>'branch', '')) = $${params.length} OR LOWER(COALESCE(cp.branch, '')) = $${params.length})`
         );
     }
 
@@ -428,7 +436,7 @@ export async function findAllEventRegistrations({
             e.deleted_at AS event_deleted_at
         FROM public.event_registrations r
         INNER JOIN public.events e ON e.id = r.event_id
-        LEFT JOIN public.members m ON m.id = r.member_id
+        ${JOIN_UNIFIED_CANDIDATE_TABLES}
         ${whereClause}
         ORDER BY r.created_at DESC, r.id DESC
     `;
@@ -446,11 +454,11 @@ export async function findAllEventRegistrations({
         pool.query(
             `SELECT
                  COUNT(*)::int AS total,
-                 COUNT(*) FILTER (WHERE r.member_id IS NOT NULL)::int AS member_count,
+                 COUNT(*) FILTER (WHERE r.user_id IS NOT NULL)::int AS member_count,
                  COUNT(DISTINCT r.event_id)::int AS event_count
              FROM public.event_registrations r
              INNER JOIN public.events e ON e.id = r.event_id
-             LEFT JOIN public.members m ON m.id = r.member_id
+             ${JOIN_UNIFIED_CANDIDATE_TABLES}
              ${whereClause}`,
             params
         ),
@@ -467,7 +475,7 @@ export async function findAllEventRegistrations({
 }
 
 export async function findMemberEventRegistration(slugOrId, member) {
-    if (!member?.id) return null;
+    if (!member?.id || (member.role && member.role !== 'candidate')) return null;
     const rawIdentifier = String(slugOrId ?? '').trim();
     if (!rawIdentifier) return null;
 
@@ -494,14 +502,14 @@ export async function findMemberEventRegistration(slugOrId, member) {
 
     const normalizedEmail = member.email ? String(member.email).trim().toLowerCase() : null;
     const regRes = await pool.query(
-        `SELECT id, event_id, member_id, created_at
+        `SELECT id, event_id, user_id, created_at
          FROM public.event_registrations
          WHERE event_id = $1
            AND (
-               member_id = $2
+               user_id = $2
                OR ($3::text IS NOT NULL AND LOWER(user_email) = LOWER($3))
            )
-         ORDER BY (member_id = $2) DESC, id ASC
+         ORDER BY (user_id = $2) DESC, id ASC
          LIMIT 1`,
         [event.id, member.id, normalizedEmail]
     );
@@ -513,7 +521,7 @@ export async function findMemberEventRegistration(slugOrId, member) {
         id: row.id,
         event_id: row.event_id,
         created_at: row.created_at,
-        matchedBy: row.member_id !== null ? 'member_id' : 'email',
+        matchedBy: row.user_id !== null ? 'member_id' : 'email',
     };
 }
 
@@ -521,7 +529,9 @@ export async function findRegistrationsByMember(
     member,
     { page = null, limit = null, offset = 0 } = {}
 ) {
-    if (!member?.id) return page !== null && limit !== null ? { rows: [], total: 0 } : [];
+    if (!member?.id || (member.role && member.role !== 'candidate')) {
+        return page !== null && limit !== null ? { rows: [], total: 0 } : [];
+    }
     const normalizedEmail = member.email ? String(member.email).trim().toLowerCase() : null;
 
     const memberMatchedCte = `
@@ -529,22 +539,22 @@ export async function findRegistrationsByMember(
             SELECT
                 r.id AS registration_id,
                 r.event_id,
-                r.member_id,
+                r.user_id,
                 r.data AS registration_data,
                 r.created_at AS registered_at
             FROM public.event_registrations r
-            WHERE r.member_id = $1
+            WHERE r.user_id = $1
 
             UNION ALL
 
             SELECT
                 r.id AS registration_id,
                 r.event_id,
-                r.member_id,
+                r.user_id,
                 r.data AS registration_data,
                 r.created_at AS registered_at
             FROM public.event_registrations r
-            WHERE r.member_id IS NULL
+            WHERE r.user_id IS NULL
               AND $2::text IS NOT NULL
               AND LOWER(r.user_email) = LOWER($2)
         )
@@ -554,7 +564,7 @@ export async function findRegistrationsByMember(
         SELECT
             mr.registration_id,
             mr.event_id,
-            mr.member_id,
+            mr.user_id,
             mr.registration_data,
             mr.registered_at,
             e.title,
@@ -583,7 +593,7 @@ export async function findRegistrationsByMember(
         return {
             registrationId: row.registration_id,
             registeredAt: row.registered_at,
-            matchedBy: row.member_id !== null ? 'member_id' : 'email',
+            matchedBy: row.user_id !== null ? 'member_id' : 'email',
             data: row.registration_data || {},
             event: {
                 id: row.event_id,
@@ -964,9 +974,9 @@ export async function createRegistrationTransactional(slugOrId, rawSubmission) {
         }
 
         const insertRes = await client.query(
-            `INSERT INTO public.event_registrations (event_id, member_id, data, user_email, synced_to_sheet)
-             VALUES ($1, NULL, $2, $3, FALSE)
-             RETURNING id, event_id, data, user_email, synced_to_sheet, created_at`,
+            `INSERT INTO public.event_registrations (event_id, user_id, member_id, data, user_email, synced_to_sheet)
+             VALUES ($1, NULL, NULL, $2, $3, FALSE)
+             RETURNING id, event_id, user_id, member_id, data, user_email, synced_to_sheet, created_at`,
             [event.id, JSON.stringify(cleanedData), userEmail]
         );
 
@@ -997,6 +1007,9 @@ export async function createMemberRegistrationTransactional(slugOrId, member) {
     if (!member?.id || !member?.email) {
         throw createHttpError(401, 'Authentication required.');
     }
+    if (member.role && member.role !== 'candidate') {
+        throw createHttpError(403, 'Access forbidden. Candidate account required.');
+    }
 
     const normalizedEmail = String(member.email).trim().toLowerCase();
     if (!EMAIL_PATTERN.test(normalizedEmail)) {
@@ -1010,21 +1023,21 @@ export async function createMemberRegistrationTransactional(slugOrId, member) {
         const event = await fetchLockedEligibleEvent(client, slugOrId);
 
         const existingRes = await client.query(
-            `SELECT id, member_id, user_email, created_at
+            `SELECT id, user_id, user_email, created_at
              FROM public.event_registrations
              WHERE event_id = $1
                AND (
-                   member_id = $2
+                   user_id = $2
                    OR LOWER(user_email) = LOWER($3)
                )
-             ORDER BY (member_id = $2) DESC, id ASC
+             ORDER BY (user_id = $2) DESC, id ASC
              LIMIT 1`,
             [event.id, member.id, normalizedEmail]
         );
 
         const existing = existingRes.rows[0];
         if (existing) {
-            if (existing.member_id !== null && String(existing.member_id) === String(member.id)) {
+            if (existing.user_id !== null && String(existing.user_id) === String(member.id)) {
                 throw createHttpError(409, 'You are already registered for this event.');
             }
             throw createHttpError(
@@ -1045,9 +1058,9 @@ export async function createMemberRegistrationTransactional(slugOrId, member) {
 
         const registrationData = buildMemberRegistrationData(member, event.custom_fields);
         const insertRes = await client.query(
-            `INSERT INTO public.event_registrations (event_id, member_id, data, user_email, synced_to_sheet)
-             VALUES ($1, $2, $3, $4, FALSE)
-             RETURNING id, event_id, member_id, data, user_email, synced_to_sheet, created_at`,
+            `INSERT INTO public.event_registrations (event_id, user_id, member_id, data, user_email, synced_to_sheet)
+             VALUES ($1, $2, NULL, $3, $4, FALSE)
+             RETURNING id, event_id, user_id, member_id, data, user_email, synced_to_sheet, created_at`,
             [event.id, member.id, JSON.stringify(registrationData), normalizedEmail]
         );
 

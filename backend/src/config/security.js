@@ -38,7 +38,7 @@ export function getCookieSameSite() {
     return 'lax';
 }
 
-export function getAdminCookieOptions() {
+export function getSessionCookieOptions() {
     return {
         httpOnly: true,
         secure: isProductionEnv(),
@@ -47,13 +47,28 @@ export function getAdminCookieOptions() {
     };
 }
 
+export function getAdminCookieOptions() {
+    return getSessionCookieOptions();
+}
+
 export function getMemberCookieOptions() {
     return {
         httpOnly: true,
         secure: isProductionEnv(),
         sameSite: getCookieSameSite(),
-        path: '/api/member',
+        path: '/api',
     };
+}
+
+export function clearLegacyAuthCookies(res) {
+    const base = {
+        httpOnly: true,
+        secure: isProductionEnv(),
+        sameSite: getCookieSameSite(),
+    };
+    res.clearCookie('connect.sid', { ...base, path: '/' });
+    res.clearCookie('iet.member.sid', { ...base, path: '/api' });
+    res.clearCookie('iet.member.sid', { ...base, path: '/api/member' });
 }
 
 export function requireTrustedOrigin(req, res, next) {

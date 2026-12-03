@@ -1,22 +1,26 @@
 import { randomBytes } from 'node:crypto';
-import pool from '../config/db.js';
 import {
-    findMemberByEmail,
-    findMemberById,
+    findOrCreateOAuthCandidate,
     updateMemberAvatar,
     updateMemberCandidateProfile,
     removeMemberAvatar,
 } from '../repositories/member.repository.js';
+import { findActiveUserById } from '../repositories/user.repository.js';
 import {
     createMemberRegistrationTransactional,
     findMemberEventRegistration,
     findRegistrationsByMember,
 } from '../repositories/event.repository.js';
 import {
-    getMemberCookieOptions,
+    clearLegacyAuthCookies,
     parsePaginationParams,
     formatPaginationMeta,
 } from '../config/security.js';
+import {
+    CANDIDATE_SESSION_MAX_AGE_MS,
+    destroySessionAndClearCookies,
+    establishUserSession,
+} from '../config/sessionStores.js';
 import {
     normalizeMemberEmail,
     validateMemberEmail,
@@ -50,20 +54,9 @@ export function publicMember(member) {
         githubProfileId: member.github_profile_id,
         domains: member.domains || [],
         avatar: avatarData || member.avatar_url || null,
+        role: 'candidate',
+        accountType: 'candidate',
     };
-}
-
-function establishMemberSession(req, memberId) {
-    return new Promise((resolve, reject) => {
-        req.session.regenerate((error) => {
-            if (error) return reject(error);
-            req.session.memberId = memberId;
-            req.session.save((saveError) => {
-                if (saveError) return reject(saveError);
-                return resolve();
-            });
-        });
-    });
 }
 
 function frontendUrl(path) {
@@ -101,11 +94,9 @@ function saveSession(req) {
 }
 
 export function logoutMember(req, res, next) {
-    req.session.destroy((error) => {
-        if (error) return next(error);
-        res.clearCookie('iet.member.sid', getMemberCookieOptions());
-        return res.json({ success: true, message: 'Signed out.' });
-    });
+    return destroySessionAndClearCookies(req, res, next, () =>
+        res.json({ success: true, message: 'Signed out.' })
+    );
 }
 
 export async function updateMemberProfile(req, res, next) {
@@ -294,18 +285,36 @@ function setMemberOAuthState(req, provider, flow, registrationData = null, retur
     return state;
 }
 
-export async function startMemberOAuth(req, res, next) {
-    const provider = req.params.provider;
-    const config = providerConfig(provider);
-    const returnTo = sanitizeMemberReturnPath(req.query?.next);
-    const nextSuffix = returnTo !== '/profile' ? `&next=${encodeURIComponent(returnTo)}` : '';
-
-    if (!config || !config.clientId || !config.clientSecret) {
-        return res.redirect(frontendUrl(`/account?error=oauth_unavailable${nextSuffix}`));
+async function rejectIfAdminSession(req, res) {
+    if (req.session?.userId && req.session?.role === 'admin') {
+        const activeUser = await findActiveUserById(req.session.userId);
+        if (activeUser && activeUser.role === 'admin') {
+            res.status(403).json({
+                success: false,
+                message: 'Access forbidden. Candidate account required.',
+            });
+            return true;
+        }
     }
+    return false;
+}
 
-    const state = setMemberOAuthState(req, provider, 'login', null, returnTo);
+export async function startMemberOAuth(req, res, next) {
     try {
+        if (await rejectIfAdminSession(req, res)) {
+            return;
+        }
+
+        const provider = req.params.provider;
+        const config = providerConfig(provider);
+        const returnTo = sanitizeMemberReturnPath(req.query?.next);
+        const nextSuffix = returnTo !== '/profile' ? `&next=${encodeURIComponent(returnTo)}` : '';
+
+        if (!config || !config.clientId || !config.clientSecret) {
+            return res.redirect(frontendUrl(`/account?error=oauth_unavailable${nextSuffix}`));
+        }
+
+        const state = setMemberOAuthState(req, provider, 'login', null, returnTo);
         await saveSession(req);
         return res.redirect(buildMemberOAuthUrl(provider, config, state));
     } catch (error) {
@@ -314,41 +323,45 @@ export async function startMemberOAuth(req, res, next) {
 }
 
 export async function startMemberRegistrationOAuth(req, res, next) {
-    const provider = req.params.provider;
-    const config = providerConfig(provider);
-    const { hackerRankId, rollNumber, branch, next: nextPath } = req.body || {};
-    if (!validateHackerRankId(hackerRankId)) {
-        return sendValidationError(res, 'Enter your HackerRank ID before registering.');
-    }
-    if (!validateMemberRollNumber(rollNumber, { required: true })) {
-        return sendValidationError(
-            res,
-            'Enter a valid Roll Number in the format BTECH/10XXX/2X (for example, BTECH/10555/25).'
-        );
-    }
-    if (!validateMemberBranch(branch, { required: true })) {
-        return sendValidationError(res, 'Enter a valid branch before registering.');
-    }
-    if (!config || !config.clientId || !config.clientSecret) {
-        return res.status(503).json({
-            success: false,
-            message: 'That sign-in provider is not configured yet.',
-        });
-    }
-
-    const returnTo = sanitizeMemberReturnPath(nextPath || req.query?.next);
-    const state = setMemberOAuthState(
-        req,
-        provider,
-        'register',
-        {
-            hackerRankId: hackerRankId.trim(),
-            rollNumber: normalizeMemberRollNumber(rollNumber),
-            branch: normalizeMemberBranch(branch),
-        },
-        returnTo
-    );
     try {
+        if (await rejectIfAdminSession(req, res)) {
+            return;
+        }
+
+        const provider = req.params.provider;
+        const config = providerConfig(provider);
+        const { hackerRankId, rollNumber, branch, next: nextPath } = req.body || {};
+        if (!validateHackerRankId(hackerRankId)) {
+            return sendValidationError(res, 'Enter your HackerRank ID before registering.');
+        }
+        if (!validateMemberRollNumber(rollNumber, { required: true })) {
+            return sendValidationError(
+                res,
+                'Enter a valid Roll Number in the format BTECH/10XXX/2X (for example, BTECH/10555/25).'
+            );
+        }
+        if (!validateMemberBranch(branch, { required: true })) {
+            return sendValidationError(res, 'Enter a valid branch before registering.');
+        }
+        if (!config || !config.clientId || !config.clientSecret) {
+            return res.status(503).json({
+                success: false,
+                message: 'That sign-in provider is not configured yet.',
+            });
+        }
+
+        const returnTo = sanitizeMemberReturnPath(nextPath || req.query?.next);
+        const state = setMemberOAuthState(
+            req,
+            provider,
+            'register',
+            {
+                hackerRankId: hackerRankId.trim(),
+                rollNumber: normalizeMemberRollNumber(rollNumber),
+                branch: normalizeMemberBranch(branch),
+            },
+            returnTo
+        );
         await saveSession(req);
         return res.json({
             success: true,
@@ -433,112 +446,21 @@ async function fetchOAuthIdentity(provider, code, config) {
     };
 }
 
-async function findOrCreateOAuthMember(provider, identity, pending) {
-    const client = await pool.connect();
-    try {
-        await client.query('BEGIN');
-        const linked = await client.query(
-            `SELECT m.*
-             FROM public.member_oauth_accounts a
-             JOIN public.members m ON m.id = a.member_id
-             WHERE a.provider = $1 AND a.provider_user_id = $2
-             FOR UPDATE OF m`,
-            [provider, identity.providerId],
-        );
-        if (linked.rows[0]) {
-            if (
-                pending.flow === 'register' &&
-                (!linked.rows[0].hacker_rank_id || !linked.rows[0].roll_number || !linked.rows[0].branch)
-            ) {
-                const updated = await client.query(
-                    `UPDATE public.members
-                     SET hacker_rank_id = COALESCE(hacker_rank_id, $2),
-                         roll_number = COALESCE(roll_number, $3),
-                         branch = COALESCE(branch, $4),
-                         updated_at = CURRENT_TIMESTAMP
-                     WHERE id = $1
-                     RETURNING *`,
-                    [
-                        linked.rows[0].id,
-                        pending.hackerRankId || null,
-                        pending.rollNumber || null,
-                        pending.branch || null,
-                    ],
-                );
-                await client.query('COMMIT');
-                return updated.rows[0];
-            }
-            await client.query('COMMIT');
-            return linked.rows[0];
-        }
-
-        let member = await findMemberByEmail(identity.email, client);
-        if (!member) {
-            if (
-                pending.flow !== 'register' ||
-                !pending.hackerRankId ||
-                !pending.rollNumber ||
-                !pending.branch
-            ) {
-                const error = new Error('Registration is required before signing in.');
-                error.code = 'REGISTRATION_REQUIRED';
-                throw error;
-            }
-            const inserted = await client.query(
-                `INSERT INTO public.members (name, email, avatar_url, hacker_rank_id, roll_number, branch)
-                 VALUES ($1, $2, $3, $4, $5, $6)
-                 RETURNING *`,
-                [
-                    identity.name.slice(0, 150),
-                    identity.email,
-                    identity.avatarUrl,
-                    pending.hackerRankId,
-                    pending.rollNumber,
-                    pending.branch,
-                ],
-            );
-            member = inserted.rows[0];
-        } else if (
-            pending.flow === 'register' &&
-            (!member.hacker_rank_id || !member.roll_number || !member.branch)
-        ) {
-            const updated = await client.query(
-                `UPDATE public.members
-                 SET hacker_rank_id = COALESCE(hacker_rank_id, $2),
-                     roll_number = COALESCE(roll_number, $3),
-                     branch = COALESCE(branch, $4),
-                     updated_at = CURRENT_TIMESTAMP
-                 WHERE id = $1
-                 RETURNING *`,
-                [
-                    member.id,
-                    pending.hackerRankId || null,
-                    pending.rollNumber || null,
-                    pending.branch || null,
-                ],
-            );
-            member = updated.rows[0];
-        }
-
-        await client.query(
-            `INSERT INTO public.member_oauth_accounts (provider, provider_user_id, member_id)
-             VALUES ($1, $2, $3)`,
-            [provider, identity.providerId, member.id],
-        );
-        await client.query('COMMIT');
-        return member;
-    } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-    } finally {
-        client.release();
-    }
-}
-
-export async function finishMemberOAuth(req, res) {
+export async function finishMemberOAuth(req, res, next) {
     const provider = req.params.provider;
     const config = providerConfig(provider);
     const pending = req.session.memberOAuthState;
+
+    if (!pending) {
+        try {
+            if (await rejectIfAdminSession(req, res)) {
+                return;
+            }
+        } catch (error) {
+            return next(error);
+        }
+    }
+
     delete req.session.memberOAuthState;
     const returnTo = sanitizeMemberReturnPath(pending?.returnTo);
     const nextSuffix = returnTo !== '/profile' ? `&next=${encodeURIComponent(returnTo)}` : '';
@@ -560,12 +482,16 @@ export async function finishMemberOAuth(req, res) {
 
     try {
         const identity = await fetchOAuthIdentity(provider, req.query.code, config);
-        const member = await findOrCreateOAuthMember(provider, identity, pending);
-        await establishMemberSession(req, member.id);
+        const candidate = await findOrCreateOAuthCandidate(provider, identity, pending);
+        await establishUserSession(req, candidate.id, 'candidate', CANDIDATE_SESSION_MAX_AGE_MS);
+        clearLegacyAuthCookies(res);
         return res.redirect(frontendUrl(returnTo));
     } catch (error) {
         if (error.code === 'REGISTRATION_REQUIRED') {
             return res.redirect(frontendUrl(`/account?error=registration_required${nextSuffix}`));
+        }
+        if (error.code === 'ADMIN_EMAIL_FORBIDDEN') {
+            return res.redirect(frontendUrl(`/account?error=admin_email_forbidden${nextSuffix}`));
         }
         console.error('Member OAuth sign-in failed:', error.message);
         return res.redirect(frontendUrl(`/account?error=oauth_failed${nextSuffix}`));
@@ -600,6 +526,8 @@ export async function registerMemberForEvent(req, res, next) {
             registration: {
                 id: result.registration.id,
                 event_id: result.registration.event_id,
+                user_id: result.registration.user_id ?? null,
+                member_id: result.registration.user_id ?? result.registration.member_id ?? null,
                 created_at: result.registration.created_at,
             },
         });

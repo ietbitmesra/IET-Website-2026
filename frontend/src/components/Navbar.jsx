@@ -128,59 +128,89 @@ function NavAccountMenu({
   );
 }
 
+const GUEST_AUTH_STATE = {
+  role: 'guest',
+  admin: null,
+  member: null,
+};
+
+function extractAuthStateFromResponse(data) {
+  if (data?.success && data.authenticated) {
+    if (data.role === 'admin' && data.accountType === 'admin' && data.admin) {
+      return { role: 'admin', admin: data.admin, member: null };
+    }
+    if (data.role === 'candidate' && data.accountType === 'candidate' && data.member) {
+      return { role: 'candidate', admin: null, member: data.member };
+    }
+  }
+  return GUEST_AUTH_STATE;
+}
+
 function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
-  const [admin, setAdmin] = useState(null);
-  const [member, setMember] = useState(null);
+  const [authState, setAuthState] = useState(GUEST_AUTH_STATE);
   const [brokenAvatarUrl, setBrokenAvatarUrl] = useState('');
   const [openDropdown, setOpenDropdown] = useState(null);
   const navRef = useRef(null);
+  const authRequestIdRef = useRef(0);
+
+  const { role: authRole, admin, member } = authState;
 
   useEffect(() => {
     let isMounted = true;
 
-    async function checkAdminAuth() {
+    async function refreshSession() {
+      const requestId = ++authRequestIdRef.current;
+
       try {
-        const data = await apiRequest('/api/auth/me');
-        if (isMounted && data.success && data.admin) {
-          setAdmin(data.admin);
-          return;
+        const data = await apiRequest('/api/auth/session');
+        if (!isMounted || requestId !== authRequestIdRef.current) return;
+
+        const nextState = extractAuthStateFromResponse(data);
+        setAuthState(nextState);
+        setBrokenAvatarUrl('');
+        if (nextState.role === 'guest') {
+          setOpenDropdown(null);
         }
-        if (isMounted) setAdmin(null);
       } catch {
-        if (isMounted) setAdmin(null);
+        if (!isMounted || requestId !== authRequestIdRef.current) return;
+        setAuthState(GUEST_AUTH_STATE);
+        setBrokenAvatarUrl('');
+        setOpenDropdown(null);
       }
     }
 
-    async function checkMemberAuth() {
-      try {
-        const data = await apiRequest('/api/member/auth/me');
-        if (isMounted && data.success && data.member) {
-          setMember(data.member);
-          return;
-        }
-        if (isMounted) setMember(null);
-      } catch {
-        if (isMounted) setMember(null);
-      }
-    }
-
-    checkAdminAuth();
-    checkMemberAuth();
+    refreshSession();
 
     const handleAdminAuthChange = (e) => {
-      if (e?.detail !== undefined) {
-        setAdmin(e.detail);
-      } else {
-        checkAdminAuth();
+      const detail = e?.detail;
+      if (detail && detail.accountType === 'admin' && detail.role === 'admin') {
+        setAuthState({ role: 'admin', admin: detail, member: null });
+        setBrokenAvatarUrl('');
+        setOpenDropdown(null);
+      } else if (detail === null) {
+        setAuthState(GUEST_AUTH_STATE);
+        setBrokenAvatarUrl('');
+        setOpenDropdown(null);
       }
+      refreshSession();
     };
 
     const handleMemberAuthChange = (e) => {
-      if (e?.detail !== undefined) {
-        setMember(e.detail);
-      } else {
-        checkMemberAuth();
+      const detail = e?.detail;
+      if (detail && detail.accountType === 'candidate' && detail.role === 'candidate') {
+        setAuthState({ role: 'candidate', admin: null, member: detail });
+        setBrokenAvatarUrl('');
+        setOpenDropdown(null);
+      } else if (detail === null) {
+        setAuthState(GUEST_AUTH_STATE);
+        setBrokenAvatarUrl('');
+        setOpenDropdown(null);
       }
+      refreshSession();
+    };
+
+    const handleWindowFocusOrShow = () => {
+      refreshSession();
     };
 
     const handleClickOutside = (e) => {
@@ -191,14 +221,19 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
 
     window.addEventListener('iet-auth-change', handleAdminAuthChange);
     window.addEventListener('iet-member-auth-change', handleMemberAuthChange);
+    window.addEventListener('focus', handleWindowFocusOrShow);
+    window.addEventListener('pageshow', handleWindowFocusOrShow);
     document.addEventListener('mousedown', handleClickOutside);
     return () => {
       isMounted = false;
+      authRequestIdRef.current += 1;
       window.removeEventListener('iet-auth-change', handleAdminAuthChange);
       window.removeEventListener('iet-member-auth-change', handleMemberAuthChange);
+      window.removeEventListener('focus', handleWindowFocusOrShow);
+      window.removeEventListener('pageshow', handleWindowFocusOrShow);
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, []);
+  }, [currentPath]);
 
   async function handleAdminLogout() {
     try {
@@ -206,8 +241,10 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
     } catch {
       // Clear anyway
     } finally {
-      setAdmin(null);
+      setAuthState(GUEST_AUTH_STATE);
+      setBrokenAvatarUrl('');
       setOpenDropdown(null);
+      setMenuOpen(false);
       window.dispatchEvent(new CustomEvent('iet-auth-change', { detail: null }));
     }
   }
@@ -218,7 +255,8 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
     } catch {
       // Clear anyway
     } finally {
-      setMember(null);
+      setAuthState(GUEST_AUTH_STATE);
+      setBrokenAvatarUrl('');
       setOpenDropdown(null);
       setMenuOpen(false);
       window.dispatchEvent(new CustomEvent('iet-member-auth-change', { detail: null }));
@@ -264,48 +302,7 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
             </a>
           ))}
 
-          {/* Non-member Register / Profile slot */}
-          {member ? (
-            <NavAccountMenu
-              variant="member"
-              account={member}
-              isOpen={openDropdown === 'member'}
-              onToggle={() => setOpenDropdown((prev) => (prev === 'member' ? null : 'member'))}
-              actionHref="/profile"
-              actionLabel="My Profile"
-              actionIcon={(
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-              )}
-              onNavigate={handleNavigate}
-              onLogout={handleMemberLogout}
-              brokenAvatarUrl={brokenAvatarUrl}
-              onAvatarError={setBrokenAvatarUrl}
-            />
-          ) : (
-            <a
-              className={currentPath === '/account' || currentPath === '/profile' ? 'active' : ''}
-              href="/account"
-              onClick={() => setMenuOpen(false)}
-            >
-              Register
-            </a>
-          )}
-
-          {/* Separate Admin Login / Profile slot */}
-          {admin ? (
+          {authRole === 'admin' && admin ? (
             <NavAccountMenu
               variant="admin"
               account={admin}
@@ -336,11 +333,49 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
               brokenAvatarUrl={brokenAvatarUrl}
               onAvatarError={setBrokenAvatarUrl}
             />
+          ) : authRole === 'candidate' && member ? (
+            <NavAccountMenu
+              variant="member"
+              account={member}
+              isOpen={openDropdown === 'member'}
+              onToggle={() => setOpenDropdown((prev) => (prev === 'member' ? null : 'member'))}
+              actionHref="/profile"
+              actionLabel="My Profile"
+              actionIcon={(
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              )}
+              onNavigate={handleNavigate}
+              onLogout={handleMemberLogout}
+              brokenAvatarUrl={brokenAvatarUrl}
+              onAvatarError={setBrokenAvatarUrl}
+            />
           ) : (
-            <a className="nav-cta" href="/login" onClick={() => setMenuOpen(false)}>
-              Login
-              {/* <Arrow /> */}
-            </a>
+            <>
+              <a
+                className={currentPath === '/account' || currentPath === '/profile' ? 'active' : ''}
+                href="/account"
+                onClick={() => setMenuOpen(false)}
+              >
+                Register
+              </a>
+              <a className="nav-cta" href="/login" onClick={() => setMenuOpen(false)}>
+                Login
+                {/* <Arrow /> */}
+              </a>
+            </>
           )}
         </nav>
         <button

@@ -1,16 +1,19 @@
 import 'dotenv/config';
 import express from 'express';
 import session from 'express-session';
-import connectPgSimple from 'connect-pg-simple';
+import {
+    ADMIN_SESSION_MAX_AGE_MS,
+    SESSION_COOKIE_NAME,
+    sessionStore,
+} from './config/sessionStores.js';
 import cors from 'cors';
 import helmet from 'helmet';
 
 import pool from './config/db.js';
 import {
     getAllowedOrigins,
-    getAdminCookieOptions,
     getCookieSameSite,
-    getMemberCookieOptions,
+    getSessionCookieOptions,
     isProductionEnv,
     normalizeOrigin,
 } from './config/security.js';
@@ -88,60 +91,18 @@ app.get('/api/health/ready', async (req, res) => {
     }
 });
 
-const PgSession = connectPgSimple(session);
-const sessionStore = new PgSession({
-    pool,
-    tableName: 'admin_sessions',
-    schemaName: 'public',
-    createTableIfMissing: false,
-});
-
-const memberSessionStore = new PgSession({
-    pool,
-    tableName: 'member_sessions',
-    schemaName: 'public',
-    createTableIfMissing: false,
-});
-
-sessionStore.on('error', (err) => {
-    console.error('Session store error:', err.message);
-});
-memberSessionStore.on('error', (err) => {
-    console.error('Member session store error:', err.message);
-});
-
-const adminSessionMiddleware = session({
-    name: 'connect.sid',
+// Unified PostgreSQL-backed session middleware (public.sessions -> iet.sid)
+app.use(session({
+    name: SESSION_COOKIE_NAME,
     store: sessionStore,
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
     cookie: {
-        ...getAdminCookieOptions(),
-        maxAge: 8 * 60 * 60 * 1000,
+        ...getSessionCookieOptions(),
+        maxAge: ADMIN_SESSION_MAX_AGE_MS,
     },
-});
-
-const memberSessionMiddleware = session({
-    name: 'iet.member.sid',
-    store: memberSessionStore,
-    secret: process.env.SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-        ...getMemberCookieOptions(),
-        maxAge: 30 * 24 * 60 * 60 * 1000,
-    },
-});
-
-// Isolate candidate/member sessions before admin session middleware so connect.sid never shadows iet.member.sid.
-app.use('/api/member', memberSessionMiddleware);
-app.use((req, res, next) => {
-    if (/^\/api\/member(\/|$)/i.test(req.path)) {
-        return next();
-    }
-    return adminSessionMiddleware(req, res, next);
-});
+}));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);

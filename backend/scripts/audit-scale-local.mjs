@@ -55,7 +55,7 @@ async function main() {
     const pool = new pg.Pool({ connectionString: parsedUrl.toString(), ssl: false, max: 20 });
 
     try {
-        // Simulate Supabase roles + extra production tables from missing 006_site_features_and_audit_logs.sql
+        // Simulate Supabase PostgREST roles (real site_features & admin_activity_logs come from 006)
         await pool.query(`
             DO $$
             BEGIN
@@ -68,25 +68,6 @@ async function main() {
             END
             $$;
             GRANT USAGE ON SCHEMA public TO anon, authenticated;
-
-            CREATE TABLE IF NOT EXISTS public.site_features (
-                key VARCHAR(100) PRIMARY KEY,
-                enabled BOOLEAN NOT NULL DEFAULT TRUE,
-                description TEXT,
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-            CREATE TABLE IF NOT EXISTS public.admin_activity_logs (
-                id BIGSERIAL PRIMARY KEY,
-                admin_id BIGINT,
-                action VARCHAR(120) NOT NULL,
-                target_type VARCHAR(80),
-                target_id VARCHAR(120),
-                metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-            INSERT INTO public.site_features (key, enabled, description)
-            VALUES ('events_enabled', TRUE, 'Public event listings')
-            ON CONFLICT (key) DO NOTHING;
         `);
 
         console.log('=== Step 2: Test migrate.js --dry-run ===');
@@ -137,13 +118,13 @@ async function main() {
         }
         console.log('Verified: migrate.js blocked destructive unapplied DROP TABLE without --allow-destructive.');
 
-        console.log('=== Step 4: Apply 001..008, simulate permissive Supabase grants, then apply 009 ===');
+        console.log('=== Step 4: Apply 001..008, simulate permissive Supabase grants, then apply 009..011 ===');
         const migrationFiles = fs
             .readdirSync(path.join(backendDir, 'migrations'))
             .filter((f) => /^\d+.*\.sql$/.test(f))
             .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
 
-        const pre009Files = migrationFiles.filter((f) => !f.startsWith('009_'));
+        const pre009Files = migrationFiles.filter((f) => Number.parseInt(f, 10) < 9);
         await pool.query(`
             CREATE TABLE IF NOT EXISTS public.schema_migrations (
                 id SERIAL PRIMARY KEY,
@@ -160,10 +141,11 @@ async function main() {
             await pool.query('COMMIT');
             console.log(`Applied pre-009: ${file}`);
         }
-        // Record simulated missing production row so state matches production before 009
-        await pool.query(
-            `INSERT INTO public.schema_migrations (name) VALUES ('006_site_features_and_audit_logs.sql') ON CONFLICT DO NOTHING`
-        );
+        await pool.query(`
+            INSERT INTO public.site_features (key, label, description, category, is_enabled)
+            VALUES ('events_enabled', 'Events Section', 'Public event listings', 'events', TRUE)
+            ON CONFLICT (key) DO NOTHING;
+        `);
 
         // Simulate Supabase default schema privileges exposing tables to PostgREST anon/authenticated
         await pool.query(`
@@ -212,7 +194,7 @@ async function main() {
             throw new Error(`Expected idempotent second migration run to apply 0, got:\n${migrateIdempotentOut}`);
         }
 
-        console.log('=== Step 5: Verify RLS & PostgREST role isolation across all 10 tables ===');
+        console.log('=== Step 5: Verify RLS & PostgREST role isolation across all 17 public tables ===');
         const rlsState = await pool.query(`
             SELECT c.relname AS table_name, c.relrowsecurity AS rls_enabled
             FROM pg_class c
@@ -223,7 +205,7 @@ async function main() {
         console.table(rlsState.rows);
         for (const row of rlsState.rows) {
             if (!row.rls_enabled) {
-                throw new Error(`Table public.${row.table_name} does NOT have RLS enabled after 009!`);
+                throw new Error(`Table public.${row.table_name} does NOT have RLS enabled after 009..011!`);
             }
         }
 
@@ -233,10 +215,18 @@ async function main() {
             'admin_activity_logs',
             'site_features',
             'schema_migrations',
+            'events',
             'members',
             'member_oauth_accounts',
             'member_sessions',
             'event_registrations',
+            'users',
+            'candidate_profiles',
+            'oauth_accounts',
+            'sessions',
+            'legacy_identity_map',
+            'archived_duplicate_candidate_profiles',
+            'archived_duplicate_oauth_accounts',
         ];
 
         for (const role of ['anon', 'authenticated']) {
@@ -259,9 +249,9 @@ async function main() {
                 }
             }
         }
-        console.log('Verified: both anon and authenticated are denied access to all 9 internal/PII tables.');
+        console.log(`Verified: both anon and authenticated are denied access to all ${restrictedTables.length} public tables.`);
 
-        console.log('=== Step 6: Seed 2,200 registrations + 100 members and run scale benchmarks ===');
+        console.log('=== Step 6: Seed 2,200 registrations + 500 candidates and run scale benchmarks ===');
         const eventsInsert = await pool.query(`
             INSERT INTO public.events (
                 title, slug, tagline, description, event_type, event_date, event_time, venue,
@@ -275,41 +265,59 @@ async function main() {
         `);
         const eventMap = Object.fromEntries(eventsInsert.rows.map((r) => [r.slug, r.id]));
 
-        // Verify anon on events sees ONLY published non-draft rows
+        // Verify anon still cannot query events directly after migration 009..011
         {
             const client = await pool.connect();
+            let denied = false;
             try {
                 await client.query('BEGIN');
                 await client.query('SET LOCAL ROLE anon');
-                const pubRows = await client.query('SELECT slug FROM public.events ORDER BY id');
+                await client.query('SELECT slug FROM public.events ORDER BY id');
                 await client.query('ROLLBACK');
-                if (pubRows.rows.some((r) => r.slug === 'hidden-draft-2026') || pubRows.rows.length !== 3) {
-                    throw new Error(`Anon RLS filter on events failed: ${JSON.stringify(pubRows.rows)}`);
-                }
+            } catch (err) {
+                await client.query('ROLLBACK').catch(() => {});
+                denied = err.code === '42501';
             } finally {
                 client.release();
             }
+            if (!denied) {
+                throw new Error('Anon was NOT denied direct SELECT on public.events after 009..011!');
+            }
         }
 
-        // Insert 500 members in bulk
+        // Insert 500 unified candidates (users + candidate_profiles) in bulk
         const branches = ['CSE', 'AIML', 'ECE', 'EEE', 'MECH', 'Chemical Engineering', 'BIOTECH', 'PIE'];
-        const memberValues = [];
-        const memberParams = [];
+        const userValues = [];
+        const userParams = [];
         let mIdx = 1;
         for (let i = 1; i <= 500; i++) {
+            const email = `member${i}@bitmesra.ac.in`;
+            userValues.push(`($${mIdx++}, $${mIdx++}, NULL, 'candidate', TRUE)`);
+            userParams.push(`Member ${i}`, email);
+        }
+        const insertedUsersRes = await pool.query(
+            `INSERT INTO public.users (name, email, password_hash, role, is_active)
+             VALUES ${userValues.join(',')}
+             RETURNING id, email, name`,
+            userParams
+        );
+
+        const profileValues = [];
+        const profileParams = [];
+        let cpIdx = 1;
+        const memberIds = insertedUsersRes.rows.map((u, idx) => {
+            const i = idx + 1;
             const roll = `BTECH/${10000 + i}/25`;
             const branch = branches[i % branches.length];
-            const email = `member${i}@bitmesra.ac.in`;
-            memberValues.push(`($${mIdx++}, $${mIdx++}, $${mIdx++}, $${mIdx++}, $${mIdx++}, $${mIdx++})`);
-            memberParams.push(`Member ${i}`, email, roll, branch, `hr_${i}`, ['CP/DSA', 'Development']);
-        }
-        const insertedMembersRes = await pool.query(
-            `INSERT INTO public.members (name, email, roll_number, branch, hacker_rank_id, domains)
-             VALUES ${memberValues.join(',')}
-             RETURNING id, email, roll_number, branch, name`,
-            memberParams
+            profileValues.push(`($${cpIdx++}, $${cpIdx++}, $${cpIdx++}, $${cpIdx++}, $${cpIdx++})`);
+            profileParams.push(u.id, roll, branch, `hr_${i}`, ['CP/DSA', 'Development']);
+            return { id: u.id, email: u.email, name: u.name, roll_number: roll, branch };
+        });
+        await pool.query(
+            `INSERT INTO public.candidate_profiles (user_id, roll_number, branch, hacker_rank_id, domains)
+             VALUES ${profileValues.join(',')}`,
+            profileParams
         );
-        const memberIds = insertedMembersRes.rows;
 
         // Batch-insert 1,800 registrations for flagship-hack-2026 + 400 for cp-bootcamp-2026 = 2,200 total
         const batchValues = [];
@@ -346,7 +354,7 @@ async function main() {
             batchParams.push(eventId, m ? m.id : null, JSON.stringify(data), email, createdAt);
         }
         await pool.query(
-            `INSERT INTO public.event_registrations (event_id, member_id, data, user_email, created_at)
+            `INSERT INTO public.event_registrations (event_id, user_id, data, user_email, created_at)
              VALUES ${batchValues.join(',')}`,
             batchParams
         );
@@ -355,7 +363,7 @@ async function main() {
         console.log('=== Step 7: EXPLAIN ANALYZE + latency + heap benchmarks (2,200 rows) ===');
         const explainPaginated = await pool.query(
             `EXPLAIN (ANALYZE, BUFFERS)
-             SELECT r.id, r.event_id, r.member_id, r.data, r.user_email, r.created_at
+             SELECT r.id, r.event_id, r.user_id, r.data, r.user_email, r.created_at
              FROM public.event_registrations r
              WHERE r.event_id = $1
              ORDER BY r.created_at DESC, r.id DESC
@@ -369,7 +377,8 @@ async function main() {
              SELECT r.id, r.event_id, r.created_at
              FROM public.event_registrations r
              INNER JOIN public.events e ON e.id = r.event_id
-             LEFT JOIN public.members m ON m.id = r.member_id
+             LEFT JOIN public.users u ON u.id = r.user_id AND u.role = 'candidate'
+             LEFT JOIN public.candidate_profiles cp ON cp.user_id = u.id
              ORDER BY r.created_at DESC, r.id DESC
              LIMIT 50 OFFSET 0`
         );

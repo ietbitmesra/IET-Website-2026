@@ -6,16 +6,16 @@ import app from '../src/app.js';
 import pool from '../src/config/db.js';
 import { sanitizeMemberReturnPath } from '../src/controllers/memberAuth.controllers.js';
 
-function createSignedMemberCookie(sid) {
+function createSignedSessionCookie(sid) {
     const signature = crypto
         .createHmac('sha256', process.env.SESSION_SECRET)
         .update(sid)
         .digest('base64')
         .replace(/=+$/, '');
-    return `iet.member.sid=${encodeURIComponent(`s:${sid}.${signature}`)}`;
+    return `iet.sid=${encodeURIComponent(`s:${sid}.${signature}`)}`;
 }
 
-describe('One-Click Event Registration for Authenticated Non-Member Users', () => {
+describe('One-Click Event Registration for Authenticated Candidates (Unified Users)', () => {
     const suffix = Date.now();
     const origin = 'http://localhost:5173';
     const adminEmail = `oneclick.admin.${suffix}.25@bitmesra.ac.in`;
@@ -37,7 +37,7 @@ describe('One-Click Event Registration for Authenticated Non-Member Users', () =
     beforeAll(async () => {
         const passwordHash = await bcrypt.hash(adminPassword, 8);
         const adminRes = await pool.query(
-            `INSERT INTO public.admins (name, college_email, password_hash, role, is_active)
+            `INSERT INTO public.users (name, email, password_hash, role, is_active)
              VALUES ($1, $2, $3, 'admin', TRUE)
              RETURNING id`,
             ['OneClick Test Admin', adminEmail, passwordHash]
@@ -50,34 +50,32 @@ describe('One-Click Event Registration for Authenticated Non-Member Users', () =
         });
         expect(loginRes.status).toBe(200);
 
-        const m1Res = await pool.query(
-            `INSERT INTO public.members (name, email, hacker_rank_id, roll_number, branch, codeforces_id, domains)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)
-             RETURNING id, name, email, roll_number, branch`,
-            [
-                'Alice OneClick',
-                `alice.oneclick.${suffix}@gmail.com`,
-                'alice_hr',
-                'BTECH/10555/25',
-                'CHEM',
-                'alice_cf',
-                ['CP/DSA', 'Development'],
-            ]
-        );
-        memberOne = m1Res.rows[0];
-
-        const m2Res = await pool.query(
-            `INSERT INTO public.members (name, email, hacker_rank_id, domains)
-             VALUES ($1, $2, $3, $4)
+        const u1Res = await pool.query(
+            `INSERT INTO public.users (name, email, password_hash, role, is_active)
+             VALUES ($1, $2, NULL, 'candidate', TRUE)
              RETURNING id, name, email`,
-            [
-                'Bob Historical',
-                `bob.oneclick.${suffix}@gmail.com`,
-                'bob_hr',
-                ['Design'],
-            ]
+            ['Alice OneClick', `alice.oneclick.${suffix}@gmail.com`]
         );
-        memberTwo = m2Res.rows[0];
+        const cp1Res = await pool.query(
+            `INSERT INTO public.candidate_profiles (user_id, hacker_rank_id, roll_number, branch, codeforces_id, domains)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             RETURNING roll_number, branch`,
+            [u1Res.rows[0].id, 'alice_hr', 'BTECH/10555/25', 'CHEM', 'alice_cf', ['CP/DSA', 'Development']]
+        );
+        memberOne = { ...u1Res.rows[0], ...cp1Res.rows[0] };
+
+        const u2Res = await pool.query(
+            `INSERT INTO public.users (name, email, password_hash, role, is_active)
+             VALUES ($1, $2, NULL, 'candidate', TRUE)
+             RETURNING id, name, email`,
+            ['Bob Historical', `bob.oneclick.${suffix}@gmail.com`]
+        );
+        await pool.query(
+            `INSERT INTO public.candidate_profiles (user_id, hacker_rank_id, domains)
+             VALUES ($1, $2, $3)`,
+            [u2Res.rows[0].id, 'bob_hr', ['Design']]
+        );
+        memberTwo = u2Res.rows[0];
 
         const sidOne = `test-oneclick-m1-${suffix}-${crypto.randomBytes(8).toString('hex')}`;
         const sidTwo = `test-oneclick-m2-${suffix}-${crypto.randomBytes(8).toString('hex')}`;
@@ -85,19 +83,19 @@ describe('One-Click Event Registration for Authenticated Non-Member Users', () =
 
         const expireAt = new Date(Date.now() + 60 * 60 * 1000);
         await pool.query(
-            `INSERT INTO public.member_sessions (sid, sess, expire)
+            `INSERT INTO public.sessions (sid, sess, expire)
              VALUES ($1, $2::json, $3), ($4, $5::json, $3)`,
             [
                 sidOne,
-                JSON.stringify({ cookie: { originalMaxAge: 3600000 }, memberId: memberOne.id }),
+                JSON.stringify({ cookie: { originalMaxAge: 3600000 }, userId: memberOne.id, role: 'candidate' }),
                 expireAt,
                 sidTwo,
-                JSON.stringify({ cookie: { originalMaxAge: 3600000 }, memberId: memberTwo.id }),
+                JSON.stringify({ cookie: { originalMaxAge: 3600000 }, userId: memberTwo.id, role: 'candidate' }),
             ]
         );
 
-        memberOneCookie = createSignedMemberCookie(sidOne);
-        memberTwoCookie = createSignedMemberCookie(sidTwo);
+        memberOneCookie = createSignedSessionCookie(sidOne);
+        memberTwoCookie = createSignedSessionCookie(sidTwo);
 
         const createA = await adminAgent.post('/api/events/admin').send({
             title: 'One-Click Custom Fields Event',
@@ -174,7 +172,7 @@ describe('One-Click Event Registration for Authenticated Non-Member Users', () =
 
         if (createdSessionIds.length > 0) {
             await pool
-                .query('DELETE FROM public.member_sessions WHERE sid = ANY($1::varchar[])', [createdSessionIds])
+                .query('DELETE FROM public.sessions WHERE sid = ANY($1::varchar[])', [createdSessionIds])
                 .catch(() => {});
         }
         const eventIds = [eventOpenA?.id, eventOpenB?.id, eventClosed?.id].filter(Boolean);
@@ -183,14 +181,11 @@ describe('One-Click Event Registration for Authenticated Non-Member Users', () =
                 .query('DELETE FROM public.events WHERE id = ANY($1::bigint[])', [eventIds])
                 .catch(() => {});
         }
-        const memberIds = [memberOne?.id, memberTwo?.id].filter(Boolean);
-        if (memberIds.length > 0) {
+        const userIds = [memberOne?.id, memberTwo?.id, testAdminId].filter(Boolean);
+        if (userIds.length > 0) {
             await pool
-                .query('DELETE FROM public.members WHERE id = ANY($1::bigint[])', [memberIds])
+                .query('DELETE FROM public.users WHERE id = ANY($1::bigint[])', [userIds])
                 .catch(() => {});
-        }
-        if (testAdminId) {
-            await pool.query('DELETE FROM public.admins WHERE id = $1', [testAdminId]).catch(() => {});
         }
     }, 30000);
 
@@ -351,7 +346,7 @@ describe('One-Click Event Registration for Authenticated Non-Member Users', () =
             });
         expect(clearAttempt.status).toBe(400);
 
-        // Editing memberOne profile updates public.members while preserving historical event_registrations snapshot
+        // Editing memberOne profile updates public.candidate_profiles while preserving historical event_registrations snapshot
         const profileEdit = await request(app)
             .put('/api/member/profile')
             .set('Cookie', memberOneCookie)
@@ -366,7 +361,7 @@ describe('One-Click Event Registration for Authenticated Non-Member Users', () =
         expect(profileEdit.status).toBe(200);
 
         const [memberDb, regAfterProfileEdit, allRegsRes, eventCsvRes, allCsvRes] = await Promise.all([
-            pool.query('SELECT roll_number, branch FROM public.members WHERE id = $1', [memberOne.id]),
+            pool.query('SELECT roll_number, branch FROM public.candidate_profiles WHERE user_id = $1', [memberOne.id]),
             adminAgent.get(`/api/events/admin/${eventOpenA.id}/registrations`),
             adminAgent.get(`/api/events/admin/registrations/all?eventId=${eventOpenA.id}&branch=CHEM`),
             adminAgent.get(`/api/events/admin/${eventOpenA.id}/registrations/export`),
@@ -411,14 +406,15 @@ describe('One-Click Event Registration for Authenticated Non-Member Users', () =
         expect(attemptRes.status).toBe(409);
         expect(attemptRes.body.message).toMatch(/already exists/i);
 
-        // Verify the historical guest row remains unlinked (member_id IS NULL) and not duplicated
+        // Verify the historical guest row remains unlinked (user_id IS NULL AND member_id IS NULL) and not duplicated
         const dbCheck = await pool.query(
-            `SELECT id, member_id, user_email
+            `SELECT id, user_id, member_id, user_email
              FROM public.event_registrations
              WHERE event_id = $1 AND LOWER(user_email) = LOWER($2)`,
             [eventOpenB.id, memberTwo.email]
         );
         expect(dbCheck.rows.length).toBe(1);
+        expect(dbCheck.rows[0].user_id).toBeNull();
         expect(dbCheck.rows[0].member_id).toBeNull();
     }, 20000);
 });

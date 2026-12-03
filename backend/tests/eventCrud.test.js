@@ -12,19 +12,43 @@ describe('Event Management CRUD, States, Toggles & Capacity Concurrency', () => 
     const emptySlug = `crud-empty-event-${uniqueSuffix}`;
 
     let testAdminId = null;
+    let baselineEventId = null;
+    let baselineRegId = null;
+    let existingEventIds = [];
+    let existingRegIds = [];
     let createdEventId = null;
     let emptyEventId = null;
     const adminAgent = request.agent(app);
 
     beforeAll(async () => {
+        const preEventsRes = await pool.query('SELECT id FROM public.events ORDER BY id ASC LIMIT 5');
+        const preRegsRes = await pool.query('SELECT id FROM public.event_registrations ORDER BY id ASC LIMIT 5');
+        existingEventIds = preEventsRes.rows.map((r) => r.id);
+        existingRegIds = preRegsRes.rows.map((r) => r.id);
+
         const passwordHash = await bcrypt.hash(testAdminPassword, 8);
         const insertedAdmin = await pool.query(
-            `INSERT INTO public.admins (name, college_email, password_hash, role, is_active)
+            `INSERT INTO public.users (name, email, password_hash, role, is_active)
              VALUES ($1, $2, $3, 'admin', TRUE)
              RETURNING id`,
             ['CRUD Test Admin', testAdminEmail, passwordHash]
         );
         testAdminId = insertedAdmin.rows[0].id;
+
+        const baseEv = await pool.query(
+            `INSERT INTO public.events (title, slug, description, event_type, event_date, status, is_published, registration_enabled, created_by)
+             VALUES ('Baseline Untouched Event', $1, 'Baseline control event', 'Workshop', '31 DEC 2026', 'published', TRUE, TRUE, $2)
+             RETURNING id`,
+            [`baseline-untouched-${uniqueSuffix}`, testAdminId]
+        );
+        baselineEventId = baseEv.rows[0].id;
+        const baseReg = await pool.query(
+            `INSERT INTO public.event_registrations (event_id, user_id, member_id, data, user_email)
+             VALUES ($1, NULL, NULL, '{"name":"Baseline Guest","email":"baseline@bitmesra.ac.in"}'::jsonb, 'baseline@bitmesra.ac.in')
+             RETURNING id`,
+            [baselineEventId]
+        );
+        baselineRegId = baseReg.rows[0].id;
 
         const loginRes = await adminAgent.post('/api/auth/login').send({
             email: testAdminEmail,
@@ -35,6 +59,9 @@ describe('Event Management CRUD, States, Toggles & Capacity Concurrency', () => 
 
     afterAll(async () => {
         await adminAgent.post('/api/auth/logout').catch(() => {});
+        if (baselineEventId) {
+            await pool.query('DELETE FROM public.events WHERE id = $1', [baselineEventId]);
+        }
         if (createdEventId) {
             await pool.query('DELETE FROM public.events WHERE id = $1', [createdEventId]);
         }
@@ -42,7 +69,7 @@ describe('Event Management CRUD, States, Toggles & Capacity Concurrency', () => 
             await pool.query('DELETE FROM public.events WHERE id = $1', [emptyEventId]);
         }
         if (testAdminId) {
-            await pool.query('DELETE FROM public.admins WHERE id = $1', [testAdminId]);
+            await pool.query('DELETE FROM public.users WHERE id = $1', [testAdminId]);
         }
     }, 25000);
 
@@ -319,12 +346,15 @@ describe('Event Management CRUD, States, Toggles & Capacity Concurrency', () => 
     }, 60000);
 
     it('keeps all original existing events and registrations completely intact', async () => {
-        const res = await pool.query(`
-            SELECT
-                (SELECT COUNT(*)::int FROM public.events WHERE id IN (3, 4, 5)) AS orig_events,
-                (SELECT COUNT(*)::int FROM public.event_registrations WHERE id IN (3, 4, 5)) AS orig_regs
-        `);
-        expect(res.rows[0].orig_events).toBe(3);
-        expect(res.rows[0].orig_regs).toBe(3);
+        const checkEventIds = existingEventIds.length > 0 ? existingEventIds : [baselineEventId];
+        const checkRegIds = existingRegIds.length > 0 ? existingRegIds : [baselineRegId];
+        const res = await pool.query(
+            `SELECT
+                (SELECT COUNT(*)::int FROM public.events WHERE id = ANY($1::bigint[])) AS orig_events,
+                (SELECT COUNT(*)::int FROM public.event_registrations WHERE id = ANY($2::bigint[])) AS orig_regs`,
+            [checkEventIds, checkRegIds]
+        );
+        expect(res.rows[0].orig_events).toBe(checkEventIds.length);
+        expect(res.rows[0].orig_regs).toBe(checkRegIds.length);
     }, 20000);
 });
