@@ -311,7 +311,7 @@ export async function startMemberOAuth(req, res, next) {
         const nextSuffix = returnTo !== '/profile' ? `&next=${encodeURIComponent(returnTo)}` : '';
 
         if (!config || !config.clientId || !config.clientSecret) {
-            return res.redirect(frontendUrl(`/account?error=oauth_unavailable${nextSuffix}`));
+            return res.redirect(frontendUrl(`/account?mode=login&error=oauth_unavailable${nextSuffix}`));
         }
 
         const state = setMemberOAuthState(req, provider, 'login', null, returnTo);
@@ -331,16 +331,16 @@ export async function startMemberRegistrationOAuth(req, res, next) {
         const provider = req.params.provider;
         const config = providerConfig(provider);
         const { hackerRankId, rollNumber, branch, next: nextPath } = req.body || {};
-        if (!validateHackerRankId(hackerRankId)) {
-            return sendValidationError(res, 'Enter your HackerRank ID before registering.');
+        if (hackerRankId != null && !validateHackerRankId(hackerRankId)) {
+            return sendValidationError(res, 'Enter a valid HackerRank ID.');
         }
-        if (!validateMemberRollNumber(rollNumber, { required: true })) {
+        if (!validateMemberRollNumber(rollNumber)) {
             return sendValidationError(
                 res,
                 'Enter a valid Roll Number in the format BTECH/10XXX/2X (for example, BTECH/10555/25).'
             );
         }
-        if (!validateMemberBranch(branch, { required: true })) {
+        if (!validateMemberBranch(branch)) {
             return sendValidationError(res, 'Enter a valid branch before registering.');
         }
         if (!config || !config.clientId || !config.clientSecret) {
@@ -356,7 +356,7 @@ export async function startMemberRegistrationOAuth(req, res, next) {
             provider,
             'register',
             {
-                hackerRankId: hackerRankId.trim(),
+                hackerRankId: normalizeProfileHandle(hackerRankId),
                 rollNumber: normalizeMemberRollNumber(rollNumber),
                 branch: normalizeMemberBranch(branch),
             },
@@ -465,6 +465,8 @@ export async function finishMemberOAuth(req, res, next) {
     const returnTo = sanitizeMemberReturnPath(pending?.returnTo);
     const nextSuffix = returnTo !== '/profile' ? `&next=${encodeURIComponent(returnTo)}` : '';
 
+    const modeSuffix = pending?.flow === 'login' ? '&mode=login' : '';
+
     if (
         !config ||
         !config.clientId ||
@@ -477,7 +479,7 @@ export async function finishMemberOAuth(req, res, next) {
         typeof req.query.code !== 'string'
     ) {
         await saveSession(req).catch(() => {});
-        return res.redirect(frontendUrl(`/account?error=oauth_failed${nextSuffix}`));
+        return res.redirect(frontendUrl(`/account?error=oauth_failed${modeSuffix}${nextSuffix}`));
     }
 
     try {
@@ -485,7 +487,10 @@ export async function finishMemberOAuth(req, res, next) {
         const candidate = await findOrCreateOAuthCandidate(provider, identity, pending);
         await establishUserSession(req, candidate.id, 'candidate', CANDIDATE_SESSION_MAX_AGE_MS);
         clearLegacyAuthCookies(res);
-        return res.redirect(frontendUrl(returnTo));
+        const destination = pending.flow === 'register' && returnTo.startsWith('/events/')
+            ? `/profile?next=${encodeURIComponent(returnTo)}`
+            : returnTo;
+        return res.redirect(frontendUrl(destination));
     } catch (error) {
         if (error.code === 'REGISTRATION_REQUIRED') {
             return res.redirect(frontendUrl(`/account?error=registration_required${nextSuffix}`));
@@ -494,7 +499,7 @@ export async function finishMemberOAuth(req, res, next) {
             return res.redirect(frontendUrl(`/account?error=admin_email_forbidden${nextSuffix}`));
         }
         console.error('Member OAuth sign-in failed:', error.message);
-        return res.redirect(frontendUrl(`/account?error=oauth_failed${nextSuffix}`));
+        return res.redirect(frontendUrl(`/account?error=oauth_failed${modeSuffix}${nextSuffix}`));
     }
 }
 

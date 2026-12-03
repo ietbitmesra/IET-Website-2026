@@ -375,6 +375,7 @@ export default function AdminEventModal({
                                     onChange={(e) => setEventType(e.target.value)}
                                 >
                                     <option value="Workshop">Workshop</option>
+                                    <option value="Recruitment">Recruitment</option>
                                     <option value="Coding Challenge">Coding Challenge</option>
                                     <option value="Hackathon">Hackathon</option>
                                     <option value="Interview Preparation">Interview Preparation</option>

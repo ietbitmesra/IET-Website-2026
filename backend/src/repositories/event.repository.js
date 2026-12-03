@@ -1,7 +1,12 @@
 import pool from '../config/db.js';
 import { parsePositiveBigInt } from '../config/security.js';
 import { DEFAULT_CUSTOM_FIELDS } from '../validators/event.validator.js';
-import { formatMemberBranchLabel } from '../validators/member.validator.js';
+import {
+    formatMemberBranchLabel,
+    validateHackerRankId,
+    validateMemberBranch,
+    validateMemberRollNumber,
+} from '../validators/member.validator.js';
 
 export function computeRegistrationAvailability(row, now = new Date()) {
     const count = Number(row.registration_count) || 0;
@@ -897,6 +902,9 @@ export async function createRegistrationTransactional(slugOrId, rawSubmission) {
         await client.query('BEGIN');
 
         const event = await fetchLockedEligibleEvent(client, slugOrId);
+        if (event.event_type?.toLowerCase() === 'recruitment') {
+            throw createHttpError(403, 'Sign in and complete your profile to register for recruitment.');
+        }
 
         const activeFields =
             Array.isArray(event.custom_fields) && event.custom_fields.length > 0
@@ -1021,6 +1029,13 @@ export async function createMemberRegistrationTransactional(slugOrId, member) {
         await client.query('BEGIN');
 
         const event = await fetchLockedEligibleEvent(client, slugOrId);
+        if (event.event_type?.toLowerCase() === 'recruitment' && (
+            !validateHackerRankId(member.hacker_rank_id)
+            || !validateMemberRollNumber(member.roll_number, { required: true })
+            || !validateMemberBranch(member.branch, { required: true })
+        )) {
+            throw createHttpError(422, 'Save your HackerRank ID, roll number, and branch before registering for recruitment.');
+        }
 
         const existingRes = await client.query(
             `SELECT id, user_id, user_email, created_at

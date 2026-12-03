@@ -176,8 +176,14 @@
     text-align: center;
 }
 
-.member-admin-note a {
+.member-admin-note summary {
     color: #c4b5fd;
+    cursor: pointer;
+}
+
+.member-admin-note .login-form {
+    margin-top: 1rem;
+    text-align: left;
 }
 
 .member-profile-container {

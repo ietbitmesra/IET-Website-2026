@@ -309,7 +309,7 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
               isOpen={openDropdown === 'admin'}
               onToggle={() => setOpenDropdown((prev) => (prev === 'admin' ? null : 'admin'))}
               actionHref="/login"
-              actionLabel="Manage"
+              actionLabel="Dashboard"
               actionIcon={(
                 <svg
                   width="13"
@@ -371,9 +371,8 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
               >
                 Register
               </a>
-              <a className="nav-cta" href="/login" onClick={() => setMenuOpen(false)}>
-                Login
-                {/* <Arrow /> */}
+              <a className="nav-cta" href="/account?mode=login" onClick={() => setMenuOpen(false)}>
+                Sign in
               </a>
             </>
           )}

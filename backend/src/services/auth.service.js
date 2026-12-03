@@ -32,6 +32,7 @@ export async function authenticateAdmin(email, password) {
         email: admin.email || admin.college_email,
         role: 'admin',
         accountType: 'admin',
+        adminLevel: admin.admin_level,
     };
 }
 
@@ -52,5 +53,6 @@ export async function getAuthenticatedAdmin(userId) {
         email: admin.email || admin.college_email,
         role: 'admin',
         accountType: 'admin',
+        adminLevel: admin.admin_level,
     };
 }

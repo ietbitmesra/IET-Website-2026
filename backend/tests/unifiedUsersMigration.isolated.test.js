@@ -68,7 +68,7 @@ describe.skipIf(!isIsolatedLocal)('Isolated PG18 Phase 2A Unified Users Migratio
         }
     });
 
-    it('reconstructs missing 006 schema accurately and enforces clean pre-009 -> 009 -> 010 -> 011 order', async () => {
+    it('reconstructs missing 006 schema accurately and enforces clean pre-009 through 012 migration order', async () => {
         const dryRunOut = runMigrateCli(['--dry-run']);
 
         // Confirm duplicate historical prefixes (002, 006) only warn cleanly, while 010 & 011 are non-destructive
@@ -149,9 +149,9 @@ describe.skipIf(!isIsolatedLocal)('Isolated PG18 Phase 2A Unified Users Migratio
             'created_at',
         ]);
 
-        // Confirm pending queue shows exactly 009, 010, 011
+        // Confirm pending queue shows exactly 009 through 012
         const pendingOut = runMigrateCli(['--dry-run']);
-        expect(pendingOut).toContain('3 pending, 10 skipped');
+        expect(pendingOut).toContain('4 pending, 10 skipped');
     });
 
     it('migrates anonymized production-shaped counts cleanly, isolates conflict (admin 1 / member 3), and enforces triggers & RLS', async () => {
@@ -314,17 +314,17 @@ describe.skipIf(!isIsolatedLocal)('Isolated PG18 Phase 2A Unified Users Migratio
                 (103, NULL, '{"name":"Guest Three","email":"guest3@bitmesra.ac.in"}', 'guest3@bitmesra.ac.in')
         `);
 
-        // Execute 009 -> 010 -> 011 via migrate.js WITHOUT --allow-destructive
+        // Execute 009 -> 010 -> 011 -> 012 via migrate.js WITHOUT --allow-destructive
         const applyOut = runMigrateCli([]);
-        expect(applyOut).toContain('3 applied, 10 skipped');
+        expect(applyOut).toContain('4 applied, 10 skipped');
 
         // Re-check migrate.js --dry-run (idempotency -> 0 pending)
         const afterDryRun = runMigrateCli(['--dry-run']);
-        expect(afterDryRun).toContain('0 pending, 13 skipped');
+        expect(afterDryRun).toContain('0 pending, 14 skipped');
 
         // Verify unified users table counts, hashes, roles, lowercase normalization
         const usersRes = await pool.query(`
-            SELECT id, name, email, password_hash, role, is_active
+            SELECT id, name, email, password_hash, role, admin_level, is_active
             FROM public.users
             ORDER BY id ASC
         `);
@@ -333,6 +333,8 @@ describe.skipIf(!isIsolatedLocal)('Isolated PG18 Phase 2A Unified Users Migratio
         const migratedCandidates = usersRes.rows.filter((u) => u.role === 'candidate');
         expect(migratedAdmins).toHaveLength(4);
         expect(migratedCandidates).toHaveLength(4);
+        expect(migratedAdmins.every((user) => user.admin_level === 1)).toBe(true);
+        expect(migratedCandidates.every((user) => user.admin_level === null)).toBe(true);
 
         for (const u of migratedAdmins) {
             expect(u.password_hash).toBe(expectedHashes.get(u.email));
@@ -514,8 +516,8 @@ describe.skipIf(!isIsolatedLocal)('Isolated PG18 Phase 2A Unified Users Migratio
         // 1. Create a brand-new admin in unified users & use it across events, site_features, and admin_activity_logs
         const newAdminHash = await bcrypt.hash('PostMigrationAdmin12!', 12);
         const newAdminRes = await pool.query(
-            `INSERT INTO public.users (name, email, password_hash, role, is_active)
-             VALUES ('Post Cutover Admin', 'post.admin.25@bitmesra.ac.in', $1, 'admin', TRUE)
+            `INSERT INTO public.users (name, email, password_hash, role, is_active, admin_level)
+             VALUES ('Post Cutover Admin', 'post.admin.25@bitmesra.ac.in', $1, 'admin', TRUE, 1)
              RETURNING id`,
             [newAdminHash]
         );
@@ -652,8 +654,8 @@ describe.skipIf(!isIsolatedLocal)('Isolated PG18 Phase 2A Unified Users Migratio
         expect(m3Regs.rows[0].cnt).toBe(3);
         expect(m3Oauth.rows[0].provider).toBe('google');
 
-        // 7. Confirm round-trip re-migration (010 + 011 again) succeeds cleanly after rollback!
+        // 7. Confirm round-trip re-migration (010 through 012 again) succeeds cleanly after rollback!
         const reApplyOut = runMigrateCli([]);
-        expect(reApplyOut).toContain('2 applied, 11 skipped');
+        expect(reApplyOut).toContain('3 applied, 11 skipped');
     });
 });

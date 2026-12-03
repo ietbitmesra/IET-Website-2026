@@ -266,20 +266,22 @@ export default function AdminAllRegistrationsPage() {
                                     All Event <em>Registrations</em>
                                 </h1>
                                 <p className="admin-subtext">
-                                    Review candidate snapshots across all club events, filter by event or branch, and export CSV reports.
+                                    Review candidate snapshots across club events and filter by event or branch.
                                 </p>
                             </div>
 
                             <div className="admin-header-actions">
-                                <button
-                                    type="button"
-                                    className="refresh-btn"
-                                    style={{ padding: '11px 16px', fontSize: '0.88rem' }}
-                                    onClick={handleExportCsv}
-                                    disabled={loading || exporting}
-                                >
-                                    {exporting ? 'Exporting…' : '↓ Export CSV'}
-                                </button>
+                                {admin.adminLevel === 1 && (
+                                    <button
+                                        type="button"
+                                        className="refresh-btn"
+                                        style={{ padding: '11px 16px', fontSize: '0.88rem' }}
+                                        onClick={handleExportCsv}
+                                        disabled={loading || exporting}
+                                    >
+                                        {exporting ? 'Exporting…' : '↓ Export CSV'}
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     className="refresh-btn"

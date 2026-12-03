@@ -43,6 +43,7 @@ export async function login(req, res, next) {
                 email: admin.email || admin.college_email,
                 role: 'admin',
                 accountType: 'admin',
+                adminLevel: admin.adminLevel,
             },
         });
     } catch (error) {

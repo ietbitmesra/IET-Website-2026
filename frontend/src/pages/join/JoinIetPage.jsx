@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import Arrow from '../../components/Arrow';
+import { apiRequest } from '../../lib/api';
 import './join.css';
 
 const recruitmentDrives = [
@@ -35,6 +36,21 @@ const recruitmentDrives = [
 
 export default function JoinIetPage() {
     const [menuOpen, setMenuOpen] = useState(false);
+    const [openDrives, setOpenDrives] = useState(null);
+    const [driveError, setDriveError] = useState('');
+
+    useEffect(() => {
+        const controller = new AbortController();
+        apiRequest('/api/events', { signal: controller.signal })
+            .then(({ events }) => setOpenDrives(events.filter((event) =>
+                event.event_type?.toLowerCase() === 'recruitment' && event.registration_availability?.isOpen
+            )))
+            .catch((error) => {
+                if (error.name !== 'AbortError') setDriveError('Could not load recruitment drives.');
+            });
+        return () => controller.abort();
+    }, []);
+
 
     useEffect(() => {
         const items = document.querySelectorAll('.reveal-on-scroll');
@@ -80,6 +96,21 @@ export default function JoinIetPage() {
             </section>
 
             <main className="events-page container">
+
+                <section className="event-details-group">
+                    <div className="event-details-heading"><h2>Open recruitment drives</h2></div>
+                    {driveError ? <p role="alert">{driveError}</p> : openDrives === null ? (
+                        <p role="status">Checking for open drives…</p>
+                    ) : openDrives.length === 0 ? (
+                        <p>Recruitment registration is currently closed.</p>
+                    ) : (
+                        <ul>
+                            {openDrives.map((drive) => (
+                                <li key={drive.id}><a href={`/events/${drive.slug}`}>{drive.title} <Arrow /></a></li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
 
                 {/* Recruitment Cycles */}
                 <section className="event-details-group">

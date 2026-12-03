@@ -432,15 +432,17 @@ export default function AdminEventRegistrationsPage({ eventId }) {
                                     </div>
 
                                     <div className="admin-header-actions">
-                                        <button
-                                            type="button"
-                                            className="refresh-btn"
-                                            style={{ padding: '11px 16px', fontSize: '0.88rem' }}
-                                            onClick={handleExportCsv}
-                                            disabled={loading || exporting}
-                                        >
-                                            {exporting ? 'Exporting…' : '↓ Export CSV'}
-                                        </button>
+                                        {admin.adminLevel === 1 && (
+                                            <button
+                                                type="button"
+                                                className="refresh-btn"
+                                                style={{ padding: '11px 16px', fontSize: '0.88rem' }}
+                                                onClick={handleExportCsv}
+                                                disabled={loading || exporting}
+                                            >
+                                                {exporting ? 'Exporting…' : '↓ Export CSV'}
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
                                             className="refresh-btn"
