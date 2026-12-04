@@ -797,6 +797,27 @@
 .nav-cta {
   border-color: #8b5cf6;
   background: #8b5cf6;
+  color: #0b0d0f;
+}
+.nav .nav-cta:focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 2px;
+}
+.nav .nav-cta:not(.nav-profile-cta).active {
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.45);
+}
+@media (min-width: 761px) {
+  .nav .nav-cta {
+    white-space: nowrap;
+  }
+  .nav .nav-cta:not(.nav-profile-cta),
+  .nav .nav-cta:not(.nav-profile-cta):hover {
+    color: #0b0d0f;
+  }
+  .nav .nav-cta:not(.nav-profile-cta):hover {
+    border-color: #9d74f7;
+    background: #9d74f7;
+  }
 }
 .section-head .kicker,
 .toolchain-head em,

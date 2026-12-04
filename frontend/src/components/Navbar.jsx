@@ -365,15 +365,15 @@ function Navbar({ menuOpen, setMenuOpen, currentPath = '' }) {
           ) : (
             <>
               <a
-                className={currentPath === '/account' || currentPath === '/profile' ? 'active' : ''}
+                className={`nav-cta${currentPath === '/account' || currentPath === '/profile' ? ' active' : ''}`}
                 href="/account"
                 onClick={() => setMenuOpen(false)}
               >
-                Register
+                Register / Sign In
               </a>
-              <a className="nav-cta" href="/account?mode=login" onClick={() => setMenuOpen(false)}>
+              {/* <a className="nav-cta" href="/account?mode=login" onClick={() => setMenuOpen(false)}>
                 Sign in
-              </a>
+              </a> */}
             </>
           )}
         </nav>
