@@ -26,7 +26,7 @@ function EventsPage() {
       <Navbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} currentPath="/events" />
       <section className="page-hero container page-hero-about events-hero">
         <div className="page-hero-content events-hero-content">
-          <span className="kicker">IET / ACTIVITY LOG / 2026</span>
+          <span className="kicker">IET / EVENTS</span>
           <h1>
             Show up.
             <br />

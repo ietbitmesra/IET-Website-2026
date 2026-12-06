@@ -151,10 +151,10 @@ function GallerySection({ standalone = false }) {
       <section className={sectionClass} id={standalone ? undefined : 'gallery'}>
         {!standalone && (
           <div className="section-head gallery-preview-head">
-            <div>
-              <span className="kicker">04 / GALLERY</span>
+            <div className="home-heading">
+              <span className="kicker">03 / GALLERY</span>
               <h2 className="reveal-title gallery-preview-title">
-                GALLERY<span className="gallery-hero-period">.</span>
+                Our <em>gallery.</em>
               </h2>
               <p className="gallery-home-tagline">
                 Moments that <em>bring us together.</em>

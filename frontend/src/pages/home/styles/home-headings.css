@@ -1,0 +1,101 @@
+/* Uniform landing-page section headings: small numbered kicker above a large title,
+   matching the "About us." heading. */
+.home-page .home-heading {
+  text-align: left;
+}
+
+.home-page .home-heading .kicker {
+  position: static;
+  display: block;
+  font: 500 10px 'DM Mono';
+  letter-spacing: 0.1em;
+  color: #a78bfa;
+}
+
+.home-page .home-heading h2 {
+  max-width: 800px;
+  margin: 20px 0 0;
+  font-size: clamp(40px, 5.2vw, 70px) !important;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  word-spacing: 0.03em;
+  text-transform: none;
+}
+
+.home-page .home-heading h2 em {
+  font-style: normal;
+  color: var(--lime);
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+}
+
+/* Past events */
+.home-page .landing-past-events {
+  padding-top: 0;
+}
+
+.home-page .landing-past-events .past-events-head.home-heading {
+  display: flex;
+  min-height: 0;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 30px;
+}
+
+.home-page .landing-past-events .past-events-head.home-heading > div {
+  text-align: left;
+}
+
+/* Gallery */
+.home-page .gallery-preview-head .gallery-home-tagline {
+  margin-top: 14px;
+}
+
+/* FAQ: heading on top, questions below */
+.home-page .faq {
+  display: block;
+}
+
+.home-page .faq .faq-list {
+  margin-top: 48px;
+}
+
+.home-page .faq-item button {
+  padding: 24px 0;
+  font-size: 17px;
+}
+
+.home-page .faq-item p {
+  max-width: 720px;
+  font-size: 15px;
+  line-height: 1.75;
+  margin: -4px 35px 26px;
+}
+
+/* Join CTA */
+.home-page .join-inner {
+  padding-left: 0;
+}
+
+.home-page .join .home-heading h2 {
+  margin-bottom: 0;
+}
+
+@media (max-width: 760px) {
+  .home-page .landing-past-events .past-events-head.home-heading {
+    display: block;
+  }
+
+  .home-page .landing-past-events .past-events-head.home-heading .archive-count {
+    margin-top: 16px;
+  }
+
+  .home-page .home-heading h2 {
+    font-size: clamp(36px, 11vw, 52px) !important;
+  }
+
+  .home-page .join-inner {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}

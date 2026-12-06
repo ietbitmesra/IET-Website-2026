@@ -62,14 +62,20 @@ function PastEvents({ splitWorkshops = false, onLearnMore, landing = false }) {
 
   const renderArchive = (items, label, title, count) => (
     <section className={`past-events${landing ? ' landing-past-events' : ''}`}>
-      <div className="past-events-head">
+      <div className={`past-events-head${landing ? ' home-heading' : ''}`}>
         <div>
-          <span className="kicker">ARCHIVE / {label}</span>
-          <h3>
-            {title[0]}
-            <br />
-            <em>{title[1]}</em>
-          </h3>
+          <span className="kicker">{landing ? `02 / ${label}` : `ARCHIVE / ${label}`}</span>
+          {landing ? (
+            <h2>
+              {title[0]} <em>{title[1]}</em>
+            </h2>
+          ) : (
+            <h3>
+              {title[0]}
+              <br />
+              <em>{title[1]}</em>
+            </h3>
+          )}
         </div>
         <span className="archive-count">{count} / ARCHIVED</span>
       </div>
@@ -204,7 +210,7 @@ function PastEvents({ splitWorkshops = false, onLearnMore, landing = false }) {
     );
   }
 
-  const archiveTitle = landing ? ['Past', 'Events'] : ["What we've", 'already built.'];
+  const archiveTitle = landing ? ['Past', 'events.'] : ["What we've", 'already built.'];
 
   return renderArchive(pastEvents, 'PAST EVENTS', archiveTitle, '05');
 }

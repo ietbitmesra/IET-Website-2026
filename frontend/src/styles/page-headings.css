@@ -1,0 +1,100 @@
+/* Shared page-hero heading system: every inner page (About, Events, Gallery, Team, Join)
+   uses the same kicker, title, paragraph typography and the same spacing. */
+.page-hero.container {
+  min-height: auto;
+  padding-top: clamp(56px, 7vw, 88px);
+  padding-bottom: clamp(32px, 4vw, 56px);
+  border-bottom: 0;
+}
+
+.page-hero.container::after {
+  display: none;
+}
+
+.page-hero.container .kicker {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font: 500 10px 'DM Mono', monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a78bfa;
+}
+
+.page-hero.container h1 {
+  max-width: 800px;
+  margin: 20px 0 24px;
+  font-size: clamp(40px, 5.2vw, 70px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  word-spacing: 0.03em;
+}
+
+.page-hero.container h1 em {
+  font-style: normal;
+  color: var(--lime);
+}
+
+.page-hero.container p {
+  max-width: 620px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+/* Events keeps its side artwork but follows the same rhythm */
+.page-hero.container.events-hero {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (max-width: 900px) {
+  .page-hero.container.events-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Team */
+.team-directory.section {
+  padding-top: clamp(24px, 3vw, 40px);
+  border-top: 0;
+}
+
+/* Join IET: centred title, no side artwork (intentionally different) */
+.page-hero.container.join-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48vh;
+  text-align: center;
+}
+
+.join-hero .page-hero-content {
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.page-hero.container.join-hero h1 {
+  max-width: none;
+  font-size: clamp(39px, 5.72vw, 75px);
+}
+
+@media (min-width: 761px) {
+  .page-hero.container.join-hero h1 {
+    white-space: nowrap;
+  }
+}
+
+.join-hero h1,
+.join-hero p {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.join-hero p {
+  margin-bottom: 0;
+}

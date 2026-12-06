@@ -1,12 +1,25 @@
+const words = ['BUILD', 'COMPETE', 'LEARN', 'COLLABORATE', 'SHIP'];
+const repeats = 4;
+
+function TickerGroup({ hidden = false }) {
+  return (
+    <div aria-hidden={hidden || undefined}>
+      {Array.from({ length: repeats }).map((_, round) =>
+        words.map((word) => (
+          <span key={`${round}-${word}`}>
+            {word} <i>✦</i>
+          </span>
+        )),
+      )}
+    </div>
+  );
+}
+
 function Ticker() {
   return (
     <div className="ticker" aria-label="IET values">
-      <div>
-        BUILD <i>✦</i> COMPETE <i>✦</i> LEARN <i>✦</i> COLLABORATE <i>✦</i> SHIP <i>✦</i>&nbsp;
-      </div>
-      <div aria-hidden="true">
-        BUILD <i>✦</i> COMPETE <i>✦</i> LEARN <i>✦</i> COLLABORATE <i>✦</i> SHIP <i>✦</i>&nbsp;
-      </div>
+      <TickerGroup />
+      <TickerGroup hidden />
     </div>
   );
 }

@@ -1,0 +1,234 @@
+/* Landing-page polish: continuous background, even section spacing, stats strip,
+   ticker and navbar social icons. */
+
+/* ---- Continuous background (no per-section colour blocks) ---- */
+.home-page .hero {
+  background: none;
+}
+
+.home-page main {
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(ellipse 55% 620px at 88% 940px, rgba(139, 92, 246, 0.11), transparent 70%),
+    radial-gradient(ellipse 55% 620px at 10% 1900px, rgba(139, 92, 246, 0.09), transparent 70%),
+    radial-gradient(ellipse 55% 620px at 90% 2800px, rgba(139, 92, 246, 0.1), transparent 70%),
+    radial-gradient(ellipse 60% 620px at 25% 3700px, rgba(139, 92, 246, 0.09), transparent 70%);
+}
+
+.home-page .ticker {
+  background: transparent;
+  border: 0;
+}
+
+.home-page .ticker::before {
+  display: none;
+}
+
+.home-page .landing-past-events {
+  border-top: 0;
+}
+
+.home-page .landing-past-events::before {
+  display: none;
+}
+
+.home-page .faq,
+.home-page .join {
+  border-top: 0;
+  background: transparent;
+}
+
+.home-page .join::after {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+}
+
+/* ---- Even, breathable section spacing ---- */
+.home-page #about.page-hero-about,
+.home-page #events.section,
+.home-page #gallery.section,
+.home-page .faq.section,
+.home-page .join {
+  padding-top: clamp(56px, 7vw, 88px);
+  padding-bottom: clamp(56px, 7vw, 88px);
+}
+
+/* ---- Stats strip ---- */
+.home-stats {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 20px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.home-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 28px 30px;
+  border: 1px solid rgba(139, 92, 246, 0.22);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(34, 24, 43, 0.7), rgba(15, 12, 20, 0.8));
+  transition:
+    transform 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.home-stat:hover {
+  transform: translateY(-3px);
+  border-color: rgba(167, 139, 250, 0.5);
+}
+
+.home-stat-label {
+  font: 500 10px 'DM Mono';
+  letter-spacing: 0.1em;
+  color: #a78bfa;
+}
+
+.home-stat strong {
+  font-size: clamp(40px, 4.4vw, 60px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--paper);
+}
+
+.home-stat-lead strong {
+  font-size: clamp(26px, 2.6vw, 34px);
+  line-height: 1.15;
+}
+
+.home-stat small {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.home-stat-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-stat-tags li {
+  padding: 6px 12px;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.1);
+  font-size: 12px;
+  color: var(--paper);
+}
+
+@media (max-width: 900px) {
+  .home-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .home-stat-lead {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  .home-stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-stat:hover {
+    transform: none;
+  }
+}
+
+/* ---- Ticker ---- */
+.home-page .ticker {
+  padding: 20px 0;
+  font-size: 11px;
+}
+
+.home-page .ticker div {
+  animation-duration: 80s;
+}
+
+/* ---- Navbar social icons ---- */
+.nav .nav-socials {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 4px 0 6px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.nav .nav-socials .nav-social {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  transition:
+    color 0.2s ease,
+    background 0.2s ease;
+}
+
+.nav .nav-socials .nav-social:hover {
+  color: #a78bfa;
+  background: rgba(139, 92, 246, 0.12);
+}
+
+@media (max-width: 760px) {
+  .nav .nav-socials {
+    margin: 4px 0 0;
+    padding: 10px 10px 4px;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* ---- Alignment fixes ---- */
+.home-page .gallery-preview-head {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.home-page .join .button.primary {
+  background: #8b5cf6;
+  border-color: #8b5cf6;
+  color: #0b0d0f;
+}
+
+.home-page .join .button.primary:hover {
+  background: #9d74f7;
+  border-color: #9d74f7;
+}
+
+/* ---- Hero fits the first screen: logo, title, text and both buttons visible on landing ---- */
+.home-page .hero {
+  min-height: calc(100svh - 64px);
+  padding: 16px 24px 32px;
+}
+
+.home-page .home-hero-mark {
+  width: clamp(120px, 22svh, 240px);
+}
+
+.home-page .hero h1 {
+  margin: 0 0 16px;
+  font-size: clamp(34px, min(7.5vw, 9.5svh), 76px);
+}
+
+.home-page .hero-text {
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.home-page .hero-actions {
+  margin-top: 22px;
+}

@@ -13,3 +13,6 @@
 @import url('./pages/gallery/styles/gallery.css');
 @import url('./pages/login/login.css');
 @import url('./pages/account/account.css');
+@import url('./pages/home/styles/home-headings.css');
+@import url('./pages/home/styles/home-polish.css');
+@import url('./styles/page-headings.css');

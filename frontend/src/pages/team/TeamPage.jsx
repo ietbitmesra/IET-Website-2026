@@ -13,17 +13,17 @@ function TeamPage() {
     <div id="top" className="team-page">
       <Navbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} currentPath="/team" />
       <main className="team-page-main">
+        <section className="page-hero container team-hero">
+          <div className="page-hero-content">
+            <span className="kicker">IET / TEAM</span>
+            <h1>
+              Built to <em>move together.</em>
+            </h1>
+            <p>One team, moving the IET community forward together.</p>
+          </div>
+        </section>
         <section className="team-directory section">
           <div className="container">
-            <div className="team-directory-head">
-              <div>
-                <span className="kicker">01 / EXECUTIVE BODY</span>
-                <h2>
-                  Built to <em>move together.</em>
-                </h2>
-              </div>
-              <p>One team, moving the IET community forward together.</p>
-            </div>
             <div className="team-cohort">
               <h3 className="team-cohort-title">K23 <span>Executive Body</span></h3>
               <ExecutiveTree members={k23TeamMembers} rowLabel="K23" onSelect={setSelectedMember} />
