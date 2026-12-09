@@ -18,23 +18,25 @@ import {
 } from '../controllers/memberAuth.controllers.js';
 
 const router = Router();
+// Limits are per IP. Campus and hostel networks share one public IP across many students,
+// so these are deliberately generous; they only stop scripted abuse.
 const registrationLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
-    limit: 5,
+    limit: 100,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { success: false, message: 'Too many account requests. Try again later.' },
 });
 const eventRegistrationLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 30,
+    limit: 200,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { success: false, message: 'Too many event registration requests. Please wait a moment and try again.' },
 });
 const profileUpdateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 30,
+    limit: 150,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { success: false, message: 'Too many profile updates. Please wait a moment and try again.' },

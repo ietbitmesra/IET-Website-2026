@@ -8,6 +8,23 @@ import {
     validateMemberRollNumber,
 } from '../validators/member.validator.js';
 
+const IST_TIME_ZONE = 'Asia/Kolkata';
+
+// Always format in IST so messages do not depend on the server's timezone.
+function formatDateTimeIst(value) {
+    return new Date(value).toLocaleString('en-IN', {
+        timeZone: IST_TIME_ZONE,
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    });
+}
+
+export function hasEventEnded(row, now = new Date()) {
+    if (!row?.event_end_at) return false;
+    const endsAt = new Date(row.event_end_at);
+    return !Number.isNaN(endsAt.getTime()) && now > endsAt;
+}
+
 export function computeRegistrationAvailability(row, now = new Date()) {
     const count = Number(row.registration_count) || 0;
     const maxCap =
@@ -52,6 +69,15 @@ export function computeRegistrationAvailability(row, now = new Date()) {
         };
     }
 
+    if (hasEventEnded(row, now)) {
+        return {
+            state: 'closed',
+            isOpen: false,
+            reason: 'This event has concluded.',
+            remainingSeats: null,
+        };
+    }
+
     if (!row.registration_enabled) {
         return {
             state: 'closed',
@@ -65,7 +91,7 @@ export function computeRegistrationAvailability(row, now = new Date()) {
         return {
             state: 'scheduled',
             isOpen: false,
-            reason: `Registrations open on ${new Date(row.registration_start_at).toLocaleString()}.`,
+            reason: `Registrations open on ${formatDateTimeIst(row.registration_start_at)}.`,
             remainingSeats,
         };
     }
@@ -101,6 +127,7 @@ export function computeDisplayState(row, availability) {
     if (row.status === 'cancelled') return 'Cancelled';
     if (row.status === 'completed') return 'Completed';
     if (!row.is_published || row.status === 'draft') return 'Draft';
+    if (hasEventEnded(row)) return 'Completed';
     return availability.isOpen ? 'Registration Open' : 'Registration Closed';
 }
 
@@ -148,6 +175,7 @@ export async function createEventRecord({
     registration_enabled = false,
     registration_start_at = null,
     registration_end_at = null,
+    event_end_at = null,
     max_capacity = null,
     google_sheet_url = null,
     custom_fields = [],
@@ -158,9 +186,10 @@ export async function createEventRecord({
             title, slug, tagline, description, event_type, banner_url,
             event_date, event_time, venue, status, is_published,
             registration_enabled, registration_start_at, registration_end_at,
-            max_capacity, google_sheet_url, custom_fields, created_by, updated_by
+            max_capacity, google_sheet_url, custom_fields, created_by, updated_by,
+            event_end_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18, $19)
         RETURNING *, 0::int AS registration_count
     `;
     const values = [
@@ -182,6 +211,7 @@ export async function createEventRecord({
         google_sheet_url || null,
         JSON.stringify(custom_fields || []),
         created_by,
+        event_end_at || null,
     ];
     const { rows } = await pool.query(query, values);
     return enrichEvent(rows[0]);
@@ -192,7 +222,7 @@ export async function findLiveEvents() {
         SELECT e.id, e.title, e.slug, e.tagline, e.description, e.event_type,
                e.banner_url, e.event_date, e.event_time, e.venue, e.status,
                e.is_published, e.registration_enabled, e.registration_start_at,
-               e.registration_end_at, e.max_capacity, e.custom_fields,
+               e.registration_end_at, e.event_end_at, e.max_capacity, e.custom_fields,
                e.created_at, e.updated_at,
                (SELECT COUNT(*)::int FROM public.event_registrations r WHERE r.event_id = e.id) AS registration_count
         FROM public.events e
@@ -584,6 +614,7 @@ export async function findRegistrationsByMember(
             e.registration_enabled,
             e.registration_start_at,
             e.registration_end_at,
+            e.event_end_at,
             e.max_capacity,
             e.deleted_at,
             (SELECT COUNT(*)::int FROM public.event_registrations rc WHERE rc.event_id = e.id) AS registration_count
@@ -657,6 +688,7 @@ export async function updateEventRecord(id, fields, adminId = null) {
         'registration_enabled',
         'registration_start_at',
         'registration_end_at',
+        'event_end_at',
         'max_capacity',
         'google_sheet_url',
         'custom_fields',
@@ -830,6 +862,10 @@ async function fetchLockedEligibleEvent(client, slugOrId) {
         throw createHttpError(403, 'Registrations are closed because this event has concluded.');
     }
 
+    if (hasEventEnded(event)) {
+        throw createHttpError(403, 'Registrations are closed because this event has concluded.');
+    }
+
     if (!event.registration_enabled) {
         throw createHttpError(403, 'Registrations are currently closed for this event.');
     }
@@ -838,7 +874,7 @@ async function fetchLockedEligibleEvent(client, slugOrId) {
     if (event.registration_start_at && now < new Date(event.registration_start_at)) {
         throw createHttpError(
             403,
-            `Registrations open on ${new Date(event.registration_start_at).toLocaleString()}.`
+            `Registrations open on ${formatDateTimeIst(event.registration_start_at)}.`
         );
     }
 

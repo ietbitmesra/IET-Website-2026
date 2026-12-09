@@ -50,7 +50,13 @@ if (getCookieSameSite() === 'none' && !isProduction) {
     throw new Error('COOKIE_SAME_SITE=none requires production HTTPS (Secure cookies)');
 }
 
-app.set('trust proxy', isProduction ? 1 : false);
+// Number of reverse proxies in front of the app (e.g. 1 for the host's load balancer,
+// 2 if a CDN also sits in front). Rate limiting is per IP, so this must match the real setup.
+const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS ?? '', 10);
+app.set(
+    'trust proxy',
+    isProduction ? (Number.isInteger(trustProxyHops) && trustProxyHops >= 0 ? trustProxyHops : 1) : false,
+);
 
 const allowedOrigins = getAllowedOrigins();
 
