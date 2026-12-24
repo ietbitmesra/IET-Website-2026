@@ -9,7 +9,6 @@
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
-  overflow: visible;
   padding-top: clamp(60px, 8vw, 100px);
   padding-bottom: clamp(40px, 5vw, 60px);
 }

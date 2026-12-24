@@ -1026,6 +1026,9 @@
 .nav .nav-inner::after {
   display: none;
 }
+.nav .logo {
+  min-width: auto;
+}
 .nav .logo-badge {
   width: 42px;
   height: 42px;

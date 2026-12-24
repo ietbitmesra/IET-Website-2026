@@ -8,6 +8,8 @@ function initials(name) {
 
 function TeamMemberModal({ member, onClose }) {
   useEffect(() => {
+    if (!member) return undefined;
+
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
     };
@@ -17,14 +19,14 @@ function TeamMemberModal({ member, onClose }) {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.classList.remove('team-modal-open');
     };
-  }, [onClose]);
+  }, [member, onClose]);
 
   if (!member) return null;
 
   const availableLinks = socialLinks.filter((social) => member.links?.[social.key]);
 
   return (
-    <div className="team-modal-backdrop" role="presentation" onMouseDown={onClose}>
+    <div className="team-modal-backdrop" role="presentation" data-lenis-prevent onMouseDown={onClose}>
       <section
         className="team-modal"
         role="dialog"

@@ -876,7 +876,6 @@
   -webkit-overflow-scrolling: touch;
   cursor: grab;
   user-select: none;
-  touch-action: pan-x;
   scroll-behavior: auto;
   min-height: 380px;
   gap: 60px;

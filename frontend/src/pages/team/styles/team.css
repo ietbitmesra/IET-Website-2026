@@ -343,6 +343,7 @@
   inset: 0;
   z-index: 100;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 24px;
   background: rgba(4, 6, 8, 0.82);
@@ -354,7 +355,9 @@
   grid-template-columns: minmax(220px, 0.85fr) minmax(280px, 1.15fr);
   width: min(720px, 100%);
   max-height: min(680px, calc(100vh - 48px));
+  max-height: min(680px, calc(100dvh - 48px));
   overflow: auto;
+  overscroll-behavior: contain;
   background: #fff;
   border: 1px solid #e3e6ec;
   border-top: 4px solid var(--lime);
@@ -627,6 +630,11 @@
   .executive-team-grid {
     gap: 14px;
   }
+  .team-carousel-arrow,
+  .team-modal-close {
+    width: 44px;
+    height: 44px;
+  }
   .team-directory .team-card-content {
     min-height: 140px;
     padding: 13px;
@@ -706,6 +714,7 @@
   .team-modal {
     display: block;
     max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
   }
   .team-modal-photo,
   .team-modal-photo img,
@@ -757,7 +766,7 @@
 }
 .team-page {
   min-height: 100vh;
-  overflow: hidden visible;
+  overflow-x: clip;
 }
 .team-page-main .team-directory {
   min-height: 0;
@@ -842,6 +851,7 @@
   }
   .team-page-main .team-directory {
     min-height: 0;
+    padding-inline: 0;
     padding-bottom: 70px;
     overflow: visible;
   }
