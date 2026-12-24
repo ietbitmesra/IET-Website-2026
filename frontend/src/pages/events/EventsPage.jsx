@@ -7,7 +7,7 @@ import Navbar from '../../components/Navbar';
 import PastEvents from '../../components/PastEvents';
 import TechLinesHud from '../about/components/TechLinesHud';
 
-const eventsHeroArt = '/assets/events/events-hero-art.webp';
+const eventsHeroArt = '/assets/events/events-hero-art.png';
 
 function EventsPage() {
   const [menuOpen, setMenuOpen] = useState(false);

@@ -2,25 +2,25 @@ import { useRef, useEffect, useCallback, useState } from 'react';
 
 const gallerySlides = [
   {
-    src: '/assets/about/split-solve.webp',
+    src: '/assets/about/split-solve.jpg',
     label: 'SPLIT SOLVE, 2026',
     size: 'small',
     offset: 'top',
   },
   {
-    src: '/assets/about/cpp-workshop.webp',
+    src: '/assets/about/cpp-workshop.jpg',
     label: 'C++ WORKSHOP, 2026',
     size: 'large',
     offset: 'center',
   },
   {
-    src: '/assets/about/rewind-recode.webp',
+    src: '/assets/about/rewind-recode.jpg',
     label: 'REWIND RECODE, 2026',
     size: 'medium',
     offset: 'bottom',
   },
   {
-    src: '/assets/about/blind-coding.webp',
+    src: '/assets/about/blind-coding.png',
     label: 'BLIND CODING, 2026',
     size: 'large',
     offset: 'center',

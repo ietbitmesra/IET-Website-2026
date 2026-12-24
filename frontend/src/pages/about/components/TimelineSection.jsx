@@ -47,25 +47,25 @@ function TimelineSection() {
       year: "2019",
       title: "Inception & Vision",
       desc: "IET BIT Mesra Student Chapter was established to build a diverse home across engineering and technology.",
-      image: "/assets/about/bit-mesra-building.webp",
+      image: "/assets/about/bit-mesra-building.png",
     },
     {
       year: "2021",
       title: "Scaling the Community",
       desc: "We introduced focused C++ workshops and dynamic campus competitions to foster practical problem-solving.",
-      image: "/assets/about/scaling-the-community.webp",
+      image: "/assets/about/scaling-the-community.jpg",
     },
     {
       year: "2024",
       title: "Flagship Innovation",
       desc: "Launched high-pressure programming challenges like Rewind Recode and end-to-end simulations with SWE Quest.",
-      image: "/assets/about/flagship-innovation.webp",
+      image: "/assets/about/flagship-innovation.jpg",
     },
     {
       year: "2026",
       title: "The Next Chapter",
       desc: "As more builders committed to development and systems, we expanded our toolkit, bridging the gap between foundational data structures and competitive execution.",
-      image: "/assets/about/the-next-chapter.webp",
+      image: "/assets/about/the-next-chapter.jpg",
     }
   ];
 
