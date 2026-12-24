@@ -2428,10 +2428,29 @@
   gap: 0.75rem;
   padding: 0.7rem 0.95rem;
   border-radius: 10px;
-  background: rgba(139, 92, 246, 0.08);
-  border: 1px solid rgba(139, 92, 246, 0.22);
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.24);
   font-size: 0.85rem;
   color: #cbd5e1;
+}
+
+.admin-level-fixed.is-l1 {
+  background: rgba(139, 92, 246, 0.12);
+  border-color: rgba(167, 139, 250, 0.35);
+}
+
+.admin-field-span-2 {
+  grid-column: 1 / -1;
+}
+
+.admin-select {
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.admin-select option {
+  background-color: #14151d;
+  color: #f3f4f1;
 }
 
 .admin-access-actions {

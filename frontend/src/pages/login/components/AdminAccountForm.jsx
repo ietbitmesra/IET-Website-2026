@@ -16,6 +16,7 @@ export default function AdminAccountForm({ currentAdminId }) {
     const [error, setError] = useState('');
 
     const [admins, setAdmins] = useState([]);
+    const [selectedLevel, setSelectedLevel] = useState(2);
     const [listLoading, setListLoading] = useState(false);
     const [listError, setListError] = useState('');
 
@@ -50,6 +51,7 @@ export default function AdminAccountForm({ currentAdminId }) {
         const email = String(fields.get('email') ?? '').trim();
         const password = String(fields.get('password') ?? '');
         const confirmPassword = String(fields.get('confirmPassword') ?? '');
+        const adminLevel = Number(selectedLevel);
 
         setNotice('');
         setError('');
@@ -72,11 +74,12 @@ export default function AdminAccountForm({ currentAdminId }) {
                     email,
                     password,
                     confirmPassword,
-                    adminLevel: 2,
+                    adminLevel,
                 }),
             });
             form.reset();
-            setNotice(`Created an L2 administrator account for ${admin.email}.`);
+            setSelectedLevel(2);
+            setNotice(`Created an L${admin.adminLevel} administrator account for ${admin.email}.`);
             loadAdmins();
         } catch (requestError) {
             setError(requestError.message || 'Failed to create administrator.');
@@ -90,7 +93,7 @@ export default function AdminAccountForm({ currentAdminId }) {
             <div className="admin-access-header">
                 <div>
                     <span className="kicker">ACCESS MANAGEMENT · L1 ONLY</span>
-                    <h3>L2 Administrators</h3>
+                    <h3>Administrators</h3>
                 </div>
                 <button
                     type="button"
@@ -98,16 +101,22 @@ export default function AdminAccountForm({ currentAdminId }) {
                     aria-expanded={expanded}
                     onClick={togglePanel}
                 >
-                    {expanded ? 'Hide Panel' : 'Manage L2 Admins'}
+                    {expanded ? 'Hide Panel' : 'Manage Admins'}
                 </button>
             </div>
 
             {expanded && (
                 <div className="admin-access-body">
                     <form className="admin-access-form" onSubmit={submit}>
-                        <div className="admin-level-fixed">
-                            <span className="admin-role-badge admin-role-badge-l2">L2</span>
-                            <span>New accounts created here receive read-only access to events and registrations.</span>
+                        <div className={`admin-level-fixed ${selectedLevel === 1 ? 'is-l1' : ''}`}>
+                            <span className={`admin-role-badge admin-role-badge-l${selectedLevel}`}>
+                                L{selectedLevel}
+                            </span>
+                            <span>
+                                {selectedLevel === 1
+                                    ? 'Full administrator access: manage events, registrations, and create L1 or L2 administrators.'
+                                    : 'Read-only access to view events and registrations.'}
+                            </span>
                         </div>
 
                         <div className="form-grid-2">
@@ -135,6 +144,20 @@ export default function AdminAccountForm({ currentAdminId }) {
                                     disabled={saving}
                                     required
                                 />
+                            </div>
+                            <div className="form-field admin-field-span-2">
+                                <label htmlFor="new-admin-level">Access level</label>
+                                <select
+                                    className="admin-input admin-select"
+                                    id="new-admin-level"
+                                    name="adminLevel"
+                                    value={selectedLevel}
+                                    onChange={(e) => setSelectedLevel(Number(e.target.value))}
+                                    disabled={saving}
+                                >
+                                    <option value={2}>L2 · Read-only (view events and registrations)</option>
+                                    <option value={1}>L1 · Full access (manage events and create L1/L2 admins)</option>
+                                </select>
                             </div>
                             <div className="form-field">
                                 <label htmlFor="new-admin-password">Initial password</label>
@@ -190,7 +213,7 @@ export default function AdminAccountForm({ currentAdminId }) {
 
                         <div className="admin-access-actions">
                             <button className="btn-create-event" type="submit" disabled={saving}>
-                                {saving ? 'Creating account…' : '+ Add L2 Administrator'}
+                                {saving ? 'Creating account…' : `+ Add L${selectedLevel} Administrator`}
                             </button>
                         </div>
                     </form>
