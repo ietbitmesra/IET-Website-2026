@@ -221,6 +221,14 @@ describe('Admin Password Change & L2 Account Management Pipeline', () => {
                     adminLevel: 2,
                 })).status
             ).toBe(403);
+            expect(
+                (await l2Agent.post('/api/admin/accounts').set('Origin', ORIGIN).send({
+                    name: 'Attempt L1',
+                    email: 'attempt.l1.25@bitmesra.ac.in',
+                    password: 'StrongPassword123!',
+                    adminLevel: 1,
+                })).status
+            ).toBe(403);
             await l2Agent.post('/api/auth/logout');
         }, 25000);
 
@@ -282,6 +290,21 @@ describe('Admin Password Change & L2 Account Management Pipeline', () => {
             expect(createSpy).toHaveBeenCalledTimes(1);
             expect(createRes.body.admin.adminLevel).toBe(2);
             expect(createRes.body.admin).not.toHaveProperty('password_hash');
+
+            // L1 can also explicitly create another L1 admin
+            const createL1Res = await l1Agent
+                .post('/api/admin/accounts')
+                .set('Origin', ORIGIN)
+                .send({
+                    name: 'New L1 Member',
+                    email: 'new.l1.24@bitmesra.ac.in',
+                    password: 'NewL2Password123!',
+                    confirmPassword: 'NewL2Password123!',
+                    adminLevel: 1,
+                });
+            expect(createL1Res.status).toBe(201);
+            expect(createL1Res.body.admin.adminLevel).toBe(1);
+            expect(createL1Res.body.admin).not.toHaveProperty('password_hash');
 
             // Confirm mismatch rejected
             const badConfirm = await l1Agent
