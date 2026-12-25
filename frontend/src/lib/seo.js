@@ -5,8 +5,8 @@ export const SITE_CONFIG = {
     'IET Student Chapter at BIT Mesra — an engineering community for competitive programming, software development, workshops, hackathons, and technical events.',
   url: 'https://www.ietbitmesra.com',
   locale: 'en_IN',
-  ogImage: '/assets/events/events-hero-art.webp',
-  logo: '/assets/shared/iet-logo-bg.webp',
+  ogImage: '/og-image.png',
+  logo: '/favicon-512x512.png',
   keywords: [
     'IET BIT Mesra',
     'IET Student Chapter',

@@ -74,7 +74,9 @@
 
 /* Join CTA */
 .home-page .join-inner {
-  padding-left: 0;
+  max-width: none;
+  padding-left: 72px;
+  padding-right: 72px;
 }
 
 .home-page .join .home-heading h2 {
